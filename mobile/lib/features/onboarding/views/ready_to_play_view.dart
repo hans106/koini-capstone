@@ -42,7 +42,7 @@ class ReadyToPlayView {
           heading(rupiah(form.amount)),
           const Gap(4),
           caption(
-            'Rencana ini langsung tersimpan. Di Beranda, ketuk "Terima uang saku" saat uang tunai sudah diberikan ke ${form.name}.',
+            'Pembagian Tabung, Jajan, dan Berbagi langsung masuk ke tiga toples di Beranda saat mulai.',
           ),
           const Gap(8),
           caption('Batas jajan harian'),

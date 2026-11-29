@@ -98,7 +98,10 @@ void main() {
     await tap(tester, 'Simpan rencana');
     await tap(tester, 'Mulai main');
     expect(find.text('Hai, Raka!'), findsOneWidget);
-    expect(store.total, 0);
+    expect(store.total, 100000);
+    expect(store.balance(Jar.tabung), 40000);
+    expect(store.balance(Jar.jajan), 50000);
+    expect(store.balance(Jar.berbagi), 10000);
     expect(tester.takeException(), isNull);
   });
 

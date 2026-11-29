@@ -2,6 +2,7 @@ import 'package:koini/core/utils/keypad_value.dart';
 import 'package:koini/core/viewmodels/view_model.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 enum OnboardingStep { login, profile, settings, split, ready }
 
@@ -134,8 +135,8 @@ class OnboardingViewModel extends ViewModel {
       return false;
     }
 
-    return submit(
-      () => _store.setUp(
+    return submit(() async {
+      final error = await _store.setUp(
         name: name,
         age: age,
         email: _email,
@@ -145,7 +146,11 @@ class OnboardingViewModel extends ViewModel {
         limit: dailyLimit,
         reminders: reminders,
         split: split,
-      ),
-    );
+      );
+      if (error != null) return error;
+      await _store.receiveAllowance();
+      SfxService.coin();
+      return null;
+    });
   }
 }
