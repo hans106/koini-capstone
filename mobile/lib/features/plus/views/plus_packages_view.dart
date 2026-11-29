@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,6 +149,14 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
 
     Future<void> openCheckout() async {
       final uri = Uri.parse(session.redirectUrl);
+      if (kIsWeb) {
+        await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+          webOnlyWindowName: '_blank',
+        );
+        return;
+      }
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       if (!opened && mounted) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -165,6 +174,14 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
   ) async {
     Future<void> reopenCheckout() async {
       final uri = Uri.parse(session.redirectUrl);
+      if (kIsWeb) {
+        await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+          webOnlyWindowName: '_blank',
+        );
+        return;
+      }
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       if (!opened && mounted) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);

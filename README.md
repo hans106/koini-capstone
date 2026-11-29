@@ -25,9 +25,10 @@ Dari survei 12 orang tua (9 responden dengan anak di usia target 6–12 tahun):
 - **Area orang tua (terkunci PIN):** Ringkasan dengan grafik batang mingguan, Detail perkembangan & riwayat per hari, Atur uang saku, Ganti PIN, dan kelola Koini Plus.
 - **Koini Plus (Rp5.000/bulan atau Rp50.000/tahun — Midtrans Sandbox & simulasi):** membuka **Tantangan Hadiah** (orang tua membuat tantangan & mengonfirmasi hadiah masuk ke impian), **Bonus Tabungan** (janji bonus jika tabungan utuh sampai waktu tertentu), serta **Rapor Uang Bulanan** lengkap dengan grafik mingguan dan **ekspor PDF**.
 
-## Prototipe
+## Uji coba aplikasi & prototipe
 
-Prototipe interaktif (hasil desain Figma V3): <https://hans106.github.io/koini-v3-final-design-testing/>
+- **Live Web App (Flutter Web — siap dicoba langsung di browser HP/laptop tanpa pasang APK):** <https://hans106.github.io/koini-capstone/>
+- **Prototipe interaktif (desain Figma V3):** <https://hans106.github.io/koini-v3-final-design-testing/>
 
 ## Tech stack
 
@@ -37,7 +38,7 @@ Prototipe interaktif (hasil desain Figma V3): <https://hans106.github.io/koini-v
 | Backend & database | Supabase: PostgreSQL (14 tabel), Auth (Google Sign-In & Email), Row Level Security (RLS), Postgres Function (`sisa_jajan`), Edge Function (`midtrans-checkout`) |
 | Pembayaran uji coba | Midtrans Snap **Sandbox** via Supabase Edge Function (Server Key tersimpan di Supabase Secrets, tidak pernah masuk APK) |
 | Konten kuis | Bank 50 soal cerita acuan buku literasi keuangan OJK tingkat SD (*Mengenal Jasa Keuangan* / SikapiUangmu), tersimpan di PostgreSQL |
-| Distribusi | File APK (Google Drive / WhatsApp untuk uji coba) |
+| Distribusi | File APK Android (Google Drive / WhatsApp) dan live Flutter Web build (GitHub Pages) untuk uji coba lintas perangkat |
 
 ## Struktur repo
 

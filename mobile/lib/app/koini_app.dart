@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koini/app/app_router.dart';
@@ -32,5 +33,38 @@ class _App extends ConsumerWidget {
     debugShowCheckedModeBanner: false,
     theme: koiniTheme(),
     routerConfig: ref.watch(routerProvider),
+    builder: (context, child) {
+      if (!kIsWeb || child == null) return child ?? const SizedBox.shrink();
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth <= 480) return child;
+          return ColoredBox(
+            color: const Color(0xFF060921),
+            child: Center(
+              child: Container(
+                width: 420,
+                height: constraints.maxHeight.clamp(0, 880),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: KColors.sky,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: KColors.line.withValues(alpha: 0.7),
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x88000000),
+                      blurRadius: 36,
+                      offset: Offset(0, 14),
+                    ),
+                  ],
+                ),
+                child: child,
+              ),
+            ),
+          );
+        },
+      );
+    },
   );
 }

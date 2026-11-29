@@ -9,7 +9,7 @@ abstract final class SfxService {
   static bool enabled = true;
 
   static bool get _canPlay {
-    if (!enabled || kIsWeb) return false;
+    if (!enabled) return false;
     final bindingName = WidgetsBinding.instance.runtimeType.toString();
     return !bindingName.contains('Test');
   }
@@ -21,7 +21,7 @@ abstract final class SfxService {
       await player.stop();
       await player.play(
         AssetSource('sfx/$fileName'),
-        mode: PlayerMode.lowLatency,
+        mode: kIsWeb ? PlayerMode.mediaPlayer : PlayerMode.lowLatency,
       );
     } catch (error) {
       debugPrint('Koini SFX ($fileName): $error');

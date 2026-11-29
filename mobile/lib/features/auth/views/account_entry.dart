@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koini/app/app_router.dart';
@@ -61,7 +62,7 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (isLive) ...[
-            if (SupabaseConfig.hasGoogleClientId) ...[
+            if (SupabaseConfig.hasGoogleClientId && !kIsWeb) ...[
               KButton(
                 signUp ? 'Daftar dengan Google' : 'Masuk dengan Google',
                 white: true,
@@ -79,8 +80,8 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
             ],
             KButton(
               signUp ? 'Daftar dengan Email' : 'Masuk dengan Email',
-              secondary: SupabaseConfig.hasGoogleClientId,
-              white: !SupabaseConfig.hasGoogleClientId,
+              secondary: SupabaseConfig.hasGoogleClientId && !kIsWeb,
+              white: !SupabaseConfig.hasGoogleClientId || kIsWeb,
               onTap: state.busy ? null : () => _submitEmail(model),
             ),
           ] else
