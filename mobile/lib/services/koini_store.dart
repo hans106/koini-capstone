@@ -125,12 +125,20 @@ class KoiniStore extends ChangeNotifier {
       .fold(0, (sum, entry) => sum + entry.amount);
 
   Future<void> load() async {
-    final saved = await storage.read();
-    if (saved != null) {
-      _data = KoiniData.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+    try {
+      final saved = await storage.read();
+      if (saved != null) {
+        _data = KoiniData.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+      }
+    } catch (error) {
+      debugPrint('Koini local storage read: $error');
+      _data = KoiniData();
     }
     notifyListeners();
-    await syncFromRemote();
+    await syncFromRemote().timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => debugPrint('Koini remote sync timed out on startup'),
+    );
   }
 
   Future<void> clearLocalSession() async {

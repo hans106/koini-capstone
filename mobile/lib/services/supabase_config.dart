@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Reads Supabase and Google OAuth configuration from `--dart-define-from-file=env.json`.
@@ -24,8 +25,16 @@ abstract final class SupabaseConfig {
   static Future<bool> initializeIfConfigured() async {
     if (_initialized) return true;
     if (!isConfigured) return false;
-    await Supabase.initialize(url: url, publishableKey: publishableKey);
-    _initialized = true;
-    return true;
+    try {
+      await Supabase.initialize(
+        url: url,
+        publishableKey: publishableKey,
+      ).timeout(const Duration(seconds: 12));
+      _initialized = true;
+      return true;
+    } catch (error) {
+      debugPrint('Koini Supabase init failed: $error');
+      return false;
+    }
   }
 }
