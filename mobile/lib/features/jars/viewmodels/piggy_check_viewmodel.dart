@@ -22,7 +22,7 @@ class PiggyCheckViewModel extends StoreViewModel {
 
   void enterDigit(String key) {
     if (busy) return;
-    _digits = keypadValue(_digits, key, 9);
+    _digits = keypadValue(_digits, key, 9, stripLeadingZeros: true);
     _lastSaved = null;
     changed();
   }

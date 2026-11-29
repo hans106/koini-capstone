@@ -202,17 +202,27 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
                       '${dateLabel(item.startDate)} s.d. ${dateLabel(item.endDate)}',
                     ),
                     const Gap(8),
-                    GoalProgress(
-                      ratio,
-                      color: met ? KColors.mint : KColors.gold,
-                    ),
-                    const Gap(4),
-                    caption(
-                      met
-                          ? 'Syarat saldo minimal terpenuhi!'
-                          : 'Kurang ${rupiah(item.minSavings - tabung)} lagi untuk memenuhi syarat.',
-                      color: met ? KColors.mint : KColors.soft,
-                    ),
+                    if (item.status == BonusStatus.active) ...[
+                      GoalProgress(
+                        ratio,
+                        color: met ? KColors.mint : KColors.gold,
+                      ),
+                      const Gap(4),
+                      caption(
+                        met
+                            ? 'Syarat saldo minimal terpenuhi!'
+                            : 'Kurang ${rupiah(item.minSavings - tabung)} lagi untuk memenuhi syarat.',
+                        color: met ? KColors.mint : KColors.soft,
+                      ),
+                    ] else
+                      caption(
+                        item.status == BonusStatus.completed
+                            ? 'Bonus ${rupiah(item.bonusAmount)} sudah masuk ke toples Tabung.'
+                            : 'Janji bonus berakhir sebelum syarat saldo terpenuhi.',
+                        color: item.status == BonusStatus.completed
+                            ? KColors.mint
+                            : KColors.error,
+                      ),
                     if (widget.parentMode &&
                         item.status == BonusStatus.active) ...[
                       const Gap(8),

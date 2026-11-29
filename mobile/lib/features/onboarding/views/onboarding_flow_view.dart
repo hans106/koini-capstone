@@ -50,7 +50,6 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
   late final TextEditingController name;
   late final TextEditingController allowance;
   late final TextEditingController limit;
-  final email = TextEditingController();
 
   @override
   void initState() {
@@ -65,7 +64,6 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
     name.dispose();
     allowance.dispose();
     limit.dispose();
-    email.dispose();
     super.dispose();
   }
 
@@ -81,10 +79,17 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
   Future<void> next() async {
     FocusScope.of(context).unfocus();
     final session = ref.read(authViewModelProvider).session;
-    if (session != null && session.email.isNotEmpty) {
-      form.changeEmail(session.email);
+    if (session != null) {
+      if (session.displayName.isNotEmpty) {
+        form.changeParentName(session.displayName);
+      }
+      if (session.email.isNotEmpty) {
+        form.changeEmail(session.email);
+      }
     }
-    if (await form.next() && mounted) enterChildArea(context, widget.store);
+    if (await form.next() && mounted) {
+      enterChildArea(context, widget.store);
+    }
   }
 
   @override
@@ -117,16 +122,29 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
       child: KPage(
         title: step == 0 ? null : titles[step],
         leading: KBack(onTap: form.busy ? () {} : back),
-        footer: KButton(
-          actions[step],
-          onTap: form.busy ? null : next,
-          white: step == 0,
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (form.error != null) ...[
+              Text(
+                form.error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: KColors.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Gap(8),
+            ],
+            KButton(
+              actions[step],
+              onTap: form.busy ? null : next,
+              white: step == 0,
+            ),
+          ],
         ),
         children: [
-          if (form.error != null) ...[
-            Text(form.error!, style: const TextStyle(color: KColors.error)),
-            const Gap(8),
-          ],
           ...switch (form.step) {
             OnboardingStep.login => ParentLoginView(
               form: form,
@@ -139,7 +157,6 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
               form: form,
               allowance: allowance,
               limit: limit,
-              email: email,
             ).children(context),
             OnboardingStep.split => InitialJarSplitView(
               form: form,

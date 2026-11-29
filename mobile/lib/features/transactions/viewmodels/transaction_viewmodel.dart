@@ -12,8 +12,10 @@ class TransactionViewModel extends StoreViewModel {
     this._dream,
     Jar? destination,
     Jar? source,
-  }) : _destination = destination ?? Jar.jajan,
-       _sourceJar = source ?? Jar.jajan,
+  }) : _sourceJar = source ?? Jar.jajan,
+       _destination =
+           destination ??
+           ((source ?? Jar.jajan) == Jar.tabung ? Jar.jajan : Jar.tabung),
        super(_store);
 
   final KoiniStore _store;
@@ -36,7 +38,7 @@ class TransactionViewModel extends StoreViewModel {
       kind == EntryKind.save && dream != null && _store.remaining(dream!) == 0;
   int get savedForDream => dream == null ? 0 : _store.savedFor(dream!);
   int get spendingThisWeek =>
-      _store.amountFor(EntryKind.spend, _store.thisWeek);
+      _store.amountFor(EntryKind.spend, _store.currentPeriodEntries);
   bool get hasPlus => _store.hasPlus;
   int get availableSavings => _store.availableSavings;
   int balance(Jar jar) => _store.balance(jar);
@@ -54,11 +56,17 @@ class TransactionViewModel extends StoreViewModel {
   }
 
   void chooseSource(Jar value) {
+    if (_kind == EntryKind.transfer && value == _destination) {
+      _destination = _sourceJar;
+    }
     _sourceJar = value;
     changed();
   }
 
   void chooseDestination(Jar value) {
+    if (_kind == EntryKind.transfer && value == _sourceJar) {
+      _sourceJar = _destination;
+    }
     _destination = value;
     changed();
   }
@@ -75,7 +83,7 @@ class TransactionViewModel extends StoreViewModel {
 
   void enterDigit(String value) {
     if (busy) return;
-    _digits = keypadValue(_digits, value, 9);
+    _digits = keypadValue(_digits, value, 9, stripLeadingZeros: true);
     changed();
   }
 

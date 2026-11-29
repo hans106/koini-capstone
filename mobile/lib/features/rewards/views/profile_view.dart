@@ -126,7 +126,33 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
         KButton('Galeri lencana', onTap: gallery),
         if (widget.onSignOut case final signOut?)
           TextButton(
-            onPressed: signOut,
+            onPressed: () async {
+              if (!store.isRemoteConnected) {
+                signOut();
+                return;
+              }
+              final ok = await showDialog<bool>(
+                context: context,
+                useRootNavigator: false,
+                builder: (dialog) => AlertDialog(
+                  title: heading('Keluar akun?'),
+                  content: const Text(
+                    'Ayah/Bunda perlu masuk kembali untuk membuka catatan Koini di perangkat ini.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('Batal'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const Text('Keluar'),
+                    ),
+                  ],
+                ),
+              );
+              if (ok == true && mounted) signOut();
+            },
             child: Text(
               store.isRemoteConnected ? 'Keluar akun' : 'Keluar dari mode demo',
             ),

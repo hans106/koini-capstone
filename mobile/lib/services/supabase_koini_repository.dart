@@ -6,10 +6,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class RemoteSnapshot {
   const RemoteSnapshot({
     required this.missions,
+    this.userId,
     this.anakId,
     this.childName,
     this.age,
     this.tutorialDone,
+    this.streakHari,
     this.allowance,
     this.period,
     this.split,
@@ -23,10 +25,12 @@ class RemoteSnapshot {
   });
 
   final List<Mission> missions;
+  final String? userId;
   final int? anakId;
   final String? childName;
   final int? age;
   final bool? tutorialDone;
+  final int? streakHari;
   final int? allowance;
   final AllowancePeriod? period;
   final Map<Jar, int>? split;
@@ -67,6 +71,7 @@ class MidtransPaymentStatus {
 
 abstract interface class KoiniRemoteRepository {
   bool get isSignedIn;
+  String? get currentUserId;
 
   Future<List<Mission>> fetchMissions();
   Future<RemoteSnapshot?> fetchFamilySnapshot();
@@ -143,7 +148,7 @@ abstract interface class KoiniRemoteRepository {
     required BonusStatus status,
   });
 
-  Future<int> runSisaJajan({
+  Future<int?> runSisaJajan({
     required int anakId,
     required DateTime periodStart,
     required DateTime periodEnd,
@@ -164,6 +169,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
 
   @override
   bool get isSignedIn => _uid != null;
+
+  @override
+  String? get currentUserId => _uid;
 
   @override
   Future<List<Mission>> fetchMissions() async {
@@ -243,7 +251,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         .limit(1);
 
     if (anakRows.isEmpty) {
-      return RemoteSnapshot(missions: loadedMissions);
+      return RemoteSnapshot(missions: loadedMissions, userId: uid);
     }
 
     final anak = anakRows.first;
@@ -273,23 +281,31 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
 
     final planRows = await _client
         .from('langganan')
-        .select('paket')
+        .select('paket, berakhir')
         .eq('orang_tua_id', uid)
         .eq('status', 'aktif')
         .order('langganan_id', ascending: false)
         .limit(1);
-    final plan = planRows.isEmpty
-        ? Plan.free
-        : switch (planRows.first['paket'] as String?) {
-            'bulanan' => Plan.monthly,
-            'tahunan' => Plan.yearly,
-            _ => Plan.free,
-          };
+    final today = dayStart(DateTime.now());
+    Plan plan = Plan.free;
+    if (planRows.isNotEmpty) {
+      final rawEnd = planRows.first['berakhir'] as String?;
+      final endDate = rawEnd == null ? null : DateTime.tryParse(rawEnd);
+      final isExpired = endDate != null && dayStart(endDate).isBefore(today);
+      if (!isExpired) {
+        plan = switch (planRows.first['paket'] as String?) {
+          'bulanan' => Plan.monthly,
+          'tahunan' => Plan.yearly,
+          _ => Plan.free,
+        };
+      }
+    }
 
     final dreamRows = await _client
         .from('impian')
         .select('impian_id, nama, gambar, target_harga')
         .eq('anak_id', anakId)
+        .neq('status', 'batal')
         .order('impian_id', ascending: true);
     final dreams = [
       for (final row in dreamRows)
@@ -302,17 +318,22 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         ),
     ];
 
-    final entryRows = await _client
-        .from('catatan')
-        .select(
-          'catatan_id, impian_id, toples, jenis, kategori, nominal, keterangan, tanggal',
-        )
-        .eq('anak_id', anakId)
-        .order('tanggal', ascending: true)
-        .order('catatan_id', ascending: true);
-    final entries = <MoneyEntry>[
-      for (final row in entryRows) _entryFromRow(row),
-    ];
+    final entryRows = <Map<String, dynamic>>[];
+    const pageSize = 1000;
+    for (var offset = 0; ; offset += pageSize) {
+      final page = await _client
+          .from('catatan')
+          .select(
+            'catatan_id, impian_id, toples, jenis, kategori, nominal, keterangan, tanggal',
+          )
+          .eq('anak_id', anakId)
+          .order('tanggal', ascending: true)
+          .order('catatan_id', ascending: true)
+          .range(offset, offset + pageSize - 1);
+      entryRows.addAll(page);
+      if (page.length < pageSize) break;
+    }
+    final entries = _entriesFromRows(entryRows);
 
     final checkRows = await _client
         .from('cek_celengan')
@@ -394,10 +415,12 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
 
     return RemoteSnapshot(
       missions: loadedMissions,
+      userId: uid,
       anakId: anakId,
       childName: anak['nama_panggilan'] as String,
       age: (anak['usia'] as num).toInt(),
       tutorialDone: anak['tutorial_selesai'] as bool? ?? false,
+      streakHari: (anak['streak_hari'] as num?)?.toInt() ?? 0,
       allowance: allowance,
       period: period,
       split: split,
@@ -423,9 +446,11 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     final uid = _uid;
     if (uid == null) return null;
 
-    final safeParent = parentName.trim().isEmpty
-        ? 'Ayah/Bunda'
-        : parentName.trim();
+    final safeParent = _clip(
+      parentName.trim().isEmpty ? 'Ayah/Bunda' : parentName.trim(),
+      100,
+    );
+    final safeChild = _clip(childName.trim(), 50);
     await _client.from('orang_tua').upsert({
       'orang_tua_id': uid,
       'nama': safeParent,
@@ -444,14 +469,14 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       anakId = (existingAnak.first['anak_id'] as num).toInt();
       await _client
           .from('anak')
-          .update({'nama_panggilan': childName.trim(), 'usia': age})
+          .update({'nama_panggilan': safeChild, 'usia': age})
           .eq('anak_id', anakId);
     } else {
       final inserted = await _client
           .from('anak')
           .insert({
             'orang_tua_id': uid,
-            'nama_panggilan': childName.trim(),
+            'nama_panggilan': safeChild,
             'usia': age,
           })
           .select('anak_id')
@@ -519,8 +544,8 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         .from('impian')
         .insert({
           'anak_id': anakId,
-          'nama': name.trim(),
-          'gambar': 'dream_$imageIndex',
+          'nama': _clip(name.trim(), 100),
+          'gambar': 'dream_${imageIndex.clamp(0, 5)}',
           'target_harga': target,
           'is_utama': isPrimary,
           'status': 'aktif',
@@ -615,20 +640,16 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     final targetIds = <int>{for (final name in badgeNames) ?idByName[name]};
     if (targetIds.isEmpty) return;
 
-    final existingRows = await _client
+    await _client
         .from('lencana_anak')
-        .select('lencana_id')
-        .eq('anak_id', anakId);
-    final existingIds = <int>{
-      for (final row in existingRows) (row['lencana_id'] as num).toInt(),
-    };
-    final missing = targetIds.difference(existingIds);
-    if (missing.isEmpty) return;
-
-    await _client.from('lencana_anak').insert([
-      for (final lencanaId in missing)
-        {'anak_id': anakId, 'lencana_id': lencanaId},
-    ]);
+        .upsert(
+          [
+            for (final lencanaId in targetIds)
+              {'anak_id': anakId, 'lencana_id': lencanaId},
+          ],
+          onConflict: 'anak_id,lencana_id',
+          ignoreDuplicates: true,
+        );
   }
 
   @override
@@ -654,11 +675,27 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     required int streakHari,
   }) async {
     if (!isSignedIn) return;
+    final existing = await _client
+        .from('progres_misi')
+        .select('jumlah_benar, bintang')
+        .eq('anak_id', anakId)
+        .eq('misi_id', misiId)
+        .limit(1);
+    final bestCorrect = existing.isEmpty
+        ? correctCount
+        : (existing.first['jumlah_benar'] as num).toInt() > correctCount
+        ? (existing.first['jumlah_benar'] as num).toInt()
+        : correctCount;
+    final bestStars = existing.isEmpty
+        ? stars
+        : (existing.first['bintang'] as num).toInt() > stars
+        ? (existing.first['bintang'] as num).toInt()
+        : stars;
     await _client.from('progres_misi').upsert({
       'anak_id': anakId,
       'misi_id': misiId,
-      'jumlah_benar': correctCount,
-      'bintang': stars,
+      'jumlah_benar': bestCorrect,
+      'bintang': bestStars,
       'selesai_pada': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'anak_id,misi_id');
     await _client
@@ -721,9 +758,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         .insert({
           'anak_id': anakId,
           'impian_id': int.tryParse(challenge.dreamId ?? ''),
-          'judul': challenge.title.trim(),
+          'judul': _clip(challenge.title.trim(), 100),
           'jenis': challenge.kind.dbValue,
-          'syarat': challenge.requirement.trim(),
+          'syarat': _clip(challenge.requirement.trim(), 150),
           'hadiah': challenge.reward,
           'status': challenge.status.dbValue,
         })
@@ -783,12 +820,12 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   }
 
   @override
-  Future<int> runSisaJajan({
+  Future<int?> runSisaJajan({
     required int anakId,
     required DateTime periodStart,
     required DateTime periodEnd,
   }) async {
-    if (!isSignedIn) return 0;
+    if (!isSignedIn) return null;
     try {
       final result = await _client.rpc<Object?>(
         'sisa_jajan',
@@ -802,7 +839,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       return 0;
     } catch (error) {
       debugPrint('Koini sisa_jajan RPC: $error');
-      return 0;
+      return null;
     }
   }
 
@@ -902,11 +939,147 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     EntryKind.giftReturn => 'lainnya',
   };
 
+  String _clip(String value, int maxLen) =>
+      value.length > maxLen ? value.substring(0, maxLen) : value;
+
+  List<MoneyEntry> _entriesFromRows(List<Map<String, dynamic>> rows) {
+    final result = <MoneyEntry>[];
+    var i = 0;
+    while (i < rows.length) {
+      final row = rows[i];
+      final kategori = row['kategori'] as String? ?? 'lainnya';
+      final tanggal = row['tanggal'] as String;
+      final note = (row['keterangan'] as String?) ?? '';
+
+      // 1. Regroup multi-jar allowance rows ('uang_saku') on the same date/note.
+      if (kategori == 'uang_saku' && row['jenis'] == 'masuk') {
+        final changes = <Jar, int>{};
+        var total = 0;
+        var j = i;
+        while (j < rows.length) {
+          final next = rows[j];
+          if ((next['kategori'] as String?) != 'uang_saku' ||
+              next['jenis'] != 'masuk' ||
+              next['tanggal'] != tanggal ||
+              ((next['keterangan'] as String?) ?? '') != note) {
+            break;
+          }
+          final jar = _jarFromRow(next);
+          if (changes.containsKey(jar)) break;
+          final nominal = (next['nominal'] as num).toInt();
+          changes[jar] = nominal;
+          total += nominal;
+          j++;
+        }
+        result.add(
+          MoneyEntry(
+            kind: EntryKind.allowance,
+            date: DateTime.parse(tanggal),
+            amount: total,
+            note: note,
+            changes: Map.unmodifiable(changes),
+          ),
+        );
+        i = j;
+        continue;
+      }
+
+      // 2. Regroup paired 'sisa_jajan' rows (keluar jajan + masuk tabung).
+      if (kategori == 'sisa_jajan' && i + 1 < rows.length) {
+        final next = rows[i + 1];
+        final nomA = (row['nominal'] as num).toInt();
+        final nomB = (next['nominal'] as num).toInt();
+        final sameMeta =
+            next['kategori'] == 'sisa_jajan' &&
+            next['tanggal'] == tanggal &&
+            nomA == nomB;
+        final isPair =
+            sameMeta &&
+            row['jenis'] != next['jenis'] &&
+            ((row['toples'] == 'jajan' && next['toples'] == 'tabung') ||
+                (row['toples'] == 'tabung' && next['toples'] == 'jajan'));
+        if (isPair) {
+          final inRow = row['jenis'] == 'masuk' ? row : next;
+          result.add(
+            MoneyEntry(
+              kind: EntryKind.leftoverTransfer,
+              date: DateTime.parse(tanggal),
+              amount: nomA,
+              note: note,
+              changes: {Jar.jajan: -nomA, Jar.tabung: nomA},
+              dreamId: inRow['impian_id'] == null
+                  ? null
+                  : '${(inRow['impian_id'] as num).toInt()}',
+            ),
+          );
+          i += 2;
+          continue;
+        }
+      }
+
+      // 3. Regroup paired 'lainnya' rows (transfers or Tabung->Dream allocation).
+      if (kategori == 'lainnya' && i + 1 < rows.length) {
+        final next = rows[i + 1];
+        final nomA = (row['nominal'] as num).toInt();
+        final nomB = (next['nominal'] as num).toInt();
+        final nextNote = (next['keterangan'] as String?) ?? '';
+        final isPair =
+            next['kategori'] == 'lainnya' &&
+            next['tanggal'] == tanggal &&
+            nextNote == note &&
+            nomA == nomB &&
+            row['jenis'] != next['jenis'];
+        if (isPair) {
+          final outRow = row['jenis'] == 'keluar' ? row : next;
+          final inRow = row['jenis'] == 'masuk' ? row : next;
+          final outJar = _jarFromRow(outRow);
+          final inJar = _jarFromRow(inRow);
+          final dreamId = inRow['impian_id'] == null
+              ? null
+              : '${(inRow['impian_id'] as num).toInt()}';
+          if (outJar == inJar) {
+            result.add(
+              MoneyEntry(
+                kind: EntryKind.save,
+                date: DateTime.parse(tanggal),
+                amount: nomA,
+                note: note,
+                changes: const {},
+                dreamId: dreamId,
+              ),
+            );
+          } else {
+            result.add(
+              MoneyEntry(
+                kind: dreamId != null && inJar == Jar.tabung
+                    ? EntryKind.save
+                    : EntryKind.transfer,
+                date: DateTime.parse(tanggal),
+                amount: nomA,
+                note: note,
+                changes: {outJar: -nomA, inJar: nomA},
+                dreamId: dreamId,
+              ),
+            );
+          }
+          i += 2;
+          continue;
+        }
+      }
+
+      result.add(_entryFromRow(row));
+      i++;
+    }
+    return result;
+  }
+
+  Jar _jarFromRow(Map<String, dynamic> row) => Jar.values.firstWhere(
+    (j) => j.name == row['toples'],
+    orElse: () => Jar.jajan,
+  );
+
   MoneyEntry _entryFromRow(Map<String, dynamic> row) {
-    final jar = Jar.values.firstWhere(
-      (j) => j.name == row['toples'],
-      orElse: () => Jar.jajan,
-    );
+    final jar = _jarFromRow(row);
     final isIn = row['jenis'] == 'masuk';
     final nominal = (row['nominal'] as num).toInt();
     final kategori = row['kategori'] as String? ?? 'lainnya';
@@ -917,8 +1090,11 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       'sisa_jajan' => EntryKind.leftoverTransfer,
       'tantangan' => EntryKind.challengeReward,
       'bonus' => EntryKind.bonus,
-      'hadiah' => EntryKind.income,
-      _ => isIn && jar == Jar.tabung ? EntryKind.save : EntryKind.income,
+      'hadiah' => isIn ? EntryKind.income : EntryKind.gift,
+      _ =>
+        isIn && jar == Jar.tabung
+            ? EntryKind.save
+            : (isIn ? EntryKind.income : EntryKind.spend),
     };
     return MoneyEntry(
       kind: kind,

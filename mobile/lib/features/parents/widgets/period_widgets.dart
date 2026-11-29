@@ -49,17 +49,18 @@ class PeriodChart extends StatelessWidget {
             ],
           ),
           const Gap(10),
-          SizedBox(
-            height: _barArea + 24,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final bucket in buckets)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final bucket in buckets)
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      SizedBox(
+                        height: _barArea,
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -74,16 +75,16 @@ class PeriodChart extends StatelessWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: caption(bucket.label, align: TextAlign.center),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: caption(bucket.label, align: TextAlign.center),
+                      ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
           if (highest == 0) ...[
             const Gap(4),

@@ -106,9 +106,9 @@ class _JarDetailViewState extends ConsumerState<JarDetailView> {
         for (final entry in changes) ...[
           KRow(
             entry.kind.label,
-            entry.note,
+            entry.note.isEmpty ? entry.kind.label : entry.note,
             trailing: heading(
-              rupiah(entry.changes[jar] ?? 0),
+              rupiah(entry.changes[jar] ?? entry.amount),
               size: 15,
               color: KColors.jar(jar),
             ),

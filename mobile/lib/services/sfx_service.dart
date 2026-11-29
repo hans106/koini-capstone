@@ -7,18 +7,27 @@ import 'package:flutter/widgets.dart';
 abstract final class SfxService {
   static AudioPlayer? _player;
   static bool enabled = true;
+  static int _playToken = 0;
 
   static bool get _canPlay {
     if (!enabled) return false;
-    final bindingName = WidgetsBinding.instance.runtimeType.toString();
-    return !bindingName.contains('Test');
+    try {
+      final bindingName = WidgetsBinding.instance.runtimeType.toString();
+      return !bindingName.contains('Test');
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> _play(String fileName) async {
     if (!_canPlay) return;
+    final token = ++_playToken;
     try {
       final player = _player ??= AudioPlayer();
-      await player.stop();
+      if (!kIsWeb) {
+        await player.stop();
+        if (token != _playToken) return;
+      }
       await player.play(
         AssetSource('sfx/$fileName'),
         mode: kIsWeb ? PlayerMode.mediaPlayer : PlayerMode.lowLatency,

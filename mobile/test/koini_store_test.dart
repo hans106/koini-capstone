@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koini/core/utils/keypad_value.dart';
 import 'package:koini/features/rewards/viewmodels/badge_progress.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_storage.dart';
@@ -391,4 +392,34 @@ void main() {
       expect(store.checkPin('246810'), isNull);
     },
   );
+
+  test(
+    'challenge reward caps dream allocation and never exceeds dream target',
+    () async {
+      await store.addDream('Buku', 0, 20000, 10000);
+      final dream = store.dreams.single;
+      await store.addChallenge(
+        title: 'Nilai 100',
+        kind: ChallengeKind.examScore,
+        requirement: 'Matematika',
+        reward: 35000,
+        dream: dream,
+      );
+      final ch = store.challenges.single;
+      expect(await store.resolveChallenge(ch.id, succeeded: true), isNull);
+      expect(store.savedFor(dream), 20000);
+      expect(store.remaining(dream), 0);
+      expect(store.balance(Jar.tabung), 35000);
+      expect(store.availableSavings, 15000);
+    },
+  );
+
+  test('keypadValue strips leading zeros for currency inputs', () {
+    var digits = '';
+    digits = keypadValue(digits, '000', 9, stripLeadingZeros: true);
+    digits = keypadValue(digits, '000', 9, stripLeadingZeros: true);
+    digits = keypadValue(digits, '5', 9, stripLeadingZeros: true);
+    digits = keypadValue(digits, '000', 9, stripLeadingZeros: true);
+    expect(digits, '5000');
+  });
 }

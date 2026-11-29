@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -43,6 +42,45 @@ const _ink = PdfColor.fromInt(0xFF1F2A44);
 const _muted = PdfColor.fromInt(0xFF6B7280);
 const _line = PdfColor.fromInt(0xFFD9DEE8);
 
+Future<pw.ThemeData?> _loadNunitoTheme() async {
+  try {
+    final regular = await rootBundle.load('assets/fonts/Nunito-400.ttf');
+    final bold = await rootBundle.load('assets/fonts/Nunito-700.ttf');
+    return pw.ThemeData.withFont(
+      base: pw.Font.ttf(regular),
+      bold: pw.Font.ttf(bold),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+String _sanitizePdfText(String raw, {required bool hasUnicodeFont}) {
+  final normalized = raw
+      .replaceAll('\u2018', "'")
+      .replaceAll('\u2019', "'")
+      .replaceAll('\u201C', '"')
+      .replaceAll('\u201D', '"')
+      .replaceAll('\u2013', '-')
+      .replaceAll('\u2014', '-')
+      .replaceAll('\u00B7', '-')
+      .replaceAll('\u2026', '...');
+  final buffer = StringBuffer();
+  for (final rune in normalized.runes) {
+    // Strip supplementary-plane glyphs (emoji) and zero-width joiners.
+    if (rune > 0xFFFF || rune == 0x200D || rune == 0xFE0F) continue;
+    if (!hasUnicodeFont && rune > 0x00FF) continue;
+    buffer.writeCharCode(rune);
+  }
+  return buffer.toString().trim();
+}
+
+String _signedAmount(MoneyEntry entry) {
+  if (entry.expense > 0) return '-${rupiah(entry.expense)}';
+  if (entry.income > 0) return '+${rupiah(entry.income)}';
+  return rupiah(entry.amount);
+}
+
 String _monthName(DateTime date) {
   const months = [
     'Januari',
@@ -63,14 +101,20 @@ String _monthName(DateTime date) {
 
 /// Membuat PDF Rapor Bulanan (A4) sepenuhnya di perangkat, tanpa jaringan.
 Future<Uint8List> buildReportPdf(ReportPdfData data) async {
+  final theme = await _loadNunitoTheme();
+  final hasUnicode = theme != null;
+  String safe(String text) =>
+      _sanitizePdfText(text, hasUnicodeFont: hasUnicode);
+
   final doc = pw.Document(
-    title: 'Rapor Bulanan Koini - ${data.child}',
+    title: safe('Rapor Bulanan Koini - ${data.child}'),
     author: 'Koini',
+    theme: theme,
   );
   pw.Widget title(String text) => pw.Padding(
     padding: const pw.EdgeInsets.only(top: 14, bottom: 6),
     child: pw.Text(
-      text,
+      safe(text),
       style: pw.TextStyle(
         fontSize: 14,
         fontWeight: pw.FontWeight.bold,
@@ -91,14 +135,22 @@ Future<Uint8List> buildReportPdf(ReportPdfData data) async {
       ),
       child: pw.Row(
         children: [
-          pw.Expanded(child: pw.Text(left, style: style)),
+          pw.Expanded(child: pw.Text(safe(left), style: style)),
           pw.SizedBox(
             width: 110,
-            child: pw.Text(middle, style: style, textAlign: pw.TextAlign.right),
+            child: pw.Text(
+              safe(middle),
+              style: style,
+              textAlign: pw.TextAlign.right,
+            ),
           ),
           pw.SizedBox(
             width: 110,
-            child: pw.Text(right, style: style, textAlign: pw.TextAlign.right),
+            child: pw.Text(
+              safe(right),
+              style: style,
+              textAlign: pw.TextAlign.right,
+            ),
           ),
         ],
       ),
@@ -107,7 +159,10 @@ Future<Uint8List> buildReportPdf(ReportPdfData data) async {
 
   pw.Widget line(String text) => pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 2),
-    child: pw.Text(text, style: const pw.TextStyle(fontSize: 11, color: _ink)),
+    child: pw.Text(
+      safe(text),
+      style: const pw.TextStyle(fontSize: 11, color: _ink),
+    ),
   );
 
   doc.addPage(
@@ -169,9 +224,9 @@ Future<Uint8List> buildReportPdf(ReportPdfData data) async {
         else
           for (final entry in data.history)
             row(
-              '${dateLabel(entry.date)} - ${entry.note}',
+              '${dateLabel(entry.date)} - ${entry.note.trim().isEmpty ? entry.kind.label : entry.note.trim()}',
               entry.kind.label,
-              rupiah(entry.net),
+              _signedAmount(entry),
             ),
       ],
     ),

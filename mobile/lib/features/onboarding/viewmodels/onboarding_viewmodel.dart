@@ -20,6 +20,7 @@ class OnboardingViewModel extends ViewModel {
   final KoiniStore _store;
   OnboardingStep _step;
   String _name;
+  String _parentName = '';
   String _email = '';
   int _amount = 100000;
   AllowancePeriod _period = AllowancePeriod.weekly;
@@ -45,6 +46,7 @@ class OnboardingViewModel extends ViewModel {
   int get confirmationLength => _confirmation.length;
 
   void changeName(String value) => _name = value;
+  void changeParentName(String value) => _parentName = value;
   void changeEmail(String value) => _email = value;
   void changeAllowance(String value) {
     _amount = int.tryParse(value) ?? 0;
@@ -139,6 +141,7 @@ class OnboardingViewModel extends ViewModel {
       final error = await _store.setUp(
         name: name,
         age: age,
+        parentName: _parentName,
         email: _email,
         pin: _pin,
         allowance: amount,

@@ -406,10 +406,13 @@ class Dream {
 }
 
 class KoiniData {
+  String? ownerUserId;
   int? anakId;
   String name = '';
   String email = '';
   String pin = '';
+  DateTime? pinLockedUntil;
+  int remoteStreak = 0;
   int age = 9;
   int allowance = 100000;
   AllowancePeriod allowancePeriod = AllowancePeriod.weekly;
@@ -438,10 +441,13 @@ class KoiniData {
   bool get hasProfile => name.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
+    'ownerUserId': ownerUserId,
     'anakId': anakId,
     'name': name,
     'email': email,
     'pin': pin,
+    'pinLockedUntil': pinLockedUntil?.toIso8601String(),
+    'remoteStreak': remoteStreak,
     'age': age,
     'allowance': allowance,
     'allowancePeriod': allowancePeriod.dbValue,
@@ -467,10 +473,13 @@ class KoiniData {
   KoiniData();
 
   KoiniData.fromJson(Map<String, dynamic> json) {
+    ownerUserId = json['ownerUserId'] as String?;
     anakId = json['anakId'] as int?;
     name = json['name'] as String;
     email = json['email'] as String;
     pin = json['pin'] as String;
+    pinLockedUntil = DateTime.tryParse(json['pinLockedUntil'] as String? ?? '');
+    remoteStreak = json['remoteStreak'] as int? ?? 0;
     age = json['age'] as int;
     allowance = json['allowance'] as int;
     allowancePeriod = AllowancePeriod.fromDb(

@@ -43,7 +43,7 @@ class KField extends StatelessWidget {
             : email
             ? TextInputType.emailAddress
             : TextInputType.text,
-        textCapitalization: numeric || email
+        textCapitalization: numeric || email || secret
             ? TextCapitalization.none
             : TextCapitalization.sentences,
         inputFormatters: [

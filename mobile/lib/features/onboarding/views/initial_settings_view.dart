@@ -13,12 +13,10 @@ class InitialSettingsView {
     required this.form,
     required this.allowance,
     required this.limit,
-    required this.email,
   });
   final OnboardingViewModel form;
   final TextEditingController allowance;
   final TextEditingController limit;
-  final TextEditingController email;
 
   List<Widget> children(BuildContext context) => [
     KCard(

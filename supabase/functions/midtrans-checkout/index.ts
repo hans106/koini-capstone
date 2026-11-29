@@ -109,35 +109,44 @@ Deno.serve(async (req) => {
         ? user.user_metadata.full_name.trim()
         : 'Ayah/Bunda';
 
-    const snapResponse = await fetch(
-      'https://app.sandbox.midtrans.com/snap/v1/transactions',
-      {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          Authorization: basicAuth,
-        },
-        body: JSON.stringify({
-          transaction_details: {
-            order_id: orderId,
-            gross_amount: plan.price,
+    let snapResponse: Response;
+    try {
+      snapResponse = await fetch(
+        'https://app.sandbox.midtrans.com/snap/v1/transactions',
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            Authorization: basicAuth,
           },
-          item_details: [
-            {
-              id: `koini-plus-${planKey}`,
-              price: plan.price,
-              quantity: 1,
-              name: plan.name,
+          body: JSON.stringify({
+            transaction_details: {
+              order_id: orderId,
+              gross_amount: plan.price,
             },
-          ],
-          customer_details: {
-            first_name: rawName.slice(0, 50),
-            email: user.email ?? 'orangtua@koini.app',
-          },
-        }),
-      },
-    );
+            item_details: [
+              {
+                id: `koini-plus-${planKey}`,
+                price: plan.price,
+                quantity: 1,
+                name: plan.name,
+              },
+            ],
+            customer_details: {
+              first_name: rawName.slice(0, 50),
+              email: user.email ?? 'orangtua@koini.app',
+            },
+          }),
+        },
+      );
+    } catch {
+      return jsonResponse(
+        { error: 'Gagal menghubungi server Midtrans Sandbox. Coba lagi.' },
+        504,
+      );
+    }
 
     const snapData = (await snapResponse.json().catch(() => ({}))) as Record<
       string,
@@ -173,16 +182,25 @@ Deno.serve(async (req) => {
     const planKey: PlanKey = match[1] === 'THN' ? 'tahunan' : 'bulanan';
     const expectedPrice = PLANS[planKey].price;
 
-    const statusResponse = await fetch(
-      `https://api.sandbox.midtrans.com/v2/${encodeURIComponent(orderId)}/status`,
-      {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: basicAuth,
+    let statusResponse: Response;
+    try {
+      statusResponse = await fetch(
+        `https://api.sandbox.midtrans.com/v2/${encodeURIComponent(orderId)}/status`,
+        {
+          method: 'GET',
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            Accept: 'application/json',
+            Authorization: basicAuth,
+          },
         },
-      },
-    );
+      );
+    } catch {
+      return jsonResponse(
+        { error: 'Koneksi ke Midtrans Sandbox habis waktu. Coba lagi.' },
+        504,
+      );
+    }
 
     const statusData = (await statusResponse.json().catch(() => ({}))) as Record<
       string,
@@ -200,7 +218,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (!statusResponse.ok && statusCode !== '200' && statusCode !== '201') {
+    if (!statusResponse.ok || (statusCode !== '200' && statusCode !== '201')) {
       return jsonResponse(
         {
           error:
@@ -217,7 +235,8 @@ Deno.serve(async (req) => {
     const grossAmount = Math.round(Number(statusData.gross_amount ?? 0));
     const isSettled =
       txStatus === 'settlement' ||
-      (txStatus === 'capture' && fraudStatus !== 'challenge');
+      (txStatus === 'capture' &&
+        (fraudStatus === '' || fraudStatus === 'accept'));
     const paid = isSettled && grossAmount === expectedPrice;
 
     return jsonResponse({

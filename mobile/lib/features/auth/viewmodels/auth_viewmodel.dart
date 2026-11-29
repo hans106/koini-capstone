@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koini/core/providers/app_providers.dart';
 import 'package:koini/services/auth_service.dart';
 import 'package:koini/services/supabase_auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthChangeEvent, Supabase;
 
 final authViewModelProvider = NotifierProvider<AuthViewModel, AuthState>(
   AuthViewModel.new,
@@ -17,13 +21,43 @@ class AuthState {
 }
 
 class AuthViewModel extends Notifier<AuthState> {
+  StreamSubscription<dynamic>? _authSub;
+
   @override
   AuthState build() {
-    final existing = ref.read(authServiceProvider).currentSession;
-    return AuthState(session: existing);
+    final service = ref.read(authServiceProvider);
+    _authSub?.cancel();
+    if (service.isLiveBackend) {
+      try {
+        _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((
+          event,
+        ) {
+          if (!ref.mounted) return;
+          if (event.event == AuthChangeEvent.signedOut && !state.busy) {
+            unawaited(
+              ref
+                  .read(koiniStoreProvider)
+                  .clearLocalSession()
+                  .catchError((_) {}),
+            );
+            state = const AuthState();
+          }
+        });
+        ref.onDispose(() => _authSub?.cancel());
+      } catch (_) {
+        // Ignore if Supabase client is not initialized in tests.
+      }
+    }
+    return AuthState(session: service.currentSession);
   }
 
   bool get isLiveBackend => ref.read(authServiceProvider).isLiveBackend;
+
+  void clearError() {
+    if (state.error != null) {
+      state = AuthState(session: state.session, busy: state.busy);
+    }
+  }
 
   Future<void> signIn() => _authenticate(ref.read(authServiceProvider).signIn);
   Future<void> signUp() => _authenticate(ref.read(authServiceProvider).signUp);
@@ -72,10 +106,6 @@ class AuthViewModel extends Notifier<AuthState> {
     state = AuthState(session: session, busy: true);
     try {
       await ref.read(authServiceProvider).signOut();
-      if (isLiveBackend) {
-        await ref.read(koiniStoreProvider).clearLocalSession();
-      }
-      if (ref.mounted) state = const AuthState();
     } catch (_) {
       if (ref.mounted) {
         state = AuthState(
@@ -83,6 +113,15 @@ class AuthViewModel extends Notifier<AuthState> {
           error: 'Sesi belum ditutup. Coba lagi.',
         );
       }
+      return;
     }
+    if (isLiveBackend) {
+      try {
+        await ref.read(koiniStoreProvider).clearLocalSession();
+      } catch (_) {
+        // Remote session is already closed; still transition UI to signed-out.
+      }
+    }
+    if (ref.mounted) state = const AuthState();
   }
 }

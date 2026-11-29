@@ -224,7 +224,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     if (!signedIn) parent.unlocked = false;
     router.refresh();
   });
-  ref.onDispose(router.dispose);
+  var lastHasProfile = store.hasProfile;
+  void onStoreChanged() {
+    if (store.hasProfile != lastHasProfile) {
+      lastHasProfile = store.hasProfile;
+      router.refresh();
+    }
+  }
+
+  store.addListener(onStoreChanged);
+  ref.onDispose(() {
+    store.removeListener(onStoreChanged);
+    router.dispose();
+  });
   return router;
 });
 
@@ -301,14 +313,16 @@ Widget _screen(
     KRoute.parentPin when extra is PlusPinArgs => ParentPinView(
       title: 'PIN Ayah/Bunda',
       prompt: 'Masukkan PIN 6 angka untuk memilih paket ${extra.plan.label}.',
-      buttonLabel: 'Aktifkan paket demo',
+      buttonLabel: 'Konfirmasi paket',
       verify: extra.verify,
     ),
     KRoute.parentPin when !store.hasLocalPin => ParentPinView(
       title: 'Buat PIN perangkat',
       prompt: 'Akun ini belum memiliki PIN lokal di perangkat ini. Buat PIN 6 digit untuk Area Orang Tua.',
       buttonLabel: 'Simpan PIN & buka',
+      requireAccountSetup: store.isRemoteConnected,
       verify: store.resetPin,
+      onResetPin: store.resetPin,
     ),
     KRoute.parentPin => ParentPinView(
       title: 'PIN orang tua',

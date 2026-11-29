@@ -11,7 +11,7 @@ class DreamsViewModel extends StoreViewModel {
   Iterable<Dream> get activeDreams =>
       dreams.where((dream) => remaining(dream) > 0);
   Dream? get featured => _store.activeDream;
-  Dream find(String id) => dreams.firstWhere((dream) => dream.id == id);
+  Dream? find(String id) => dreams.where((dream) => dream.id == id).firstOrNull;
   int savedFor(Dream dream) => _store.savedFor(dream);
   int remaining(Dream dream) => _store.remaining(dream);
   double progress(Dream dream) => _store.progress(dream);

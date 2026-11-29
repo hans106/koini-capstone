@@ -21,6 +21,7 @@ class KoiniStore extends ChangeNotifier {
   KoiniData _data = KoiniData();
   List<Mission> _remoteMissions = const [];
   bool _saving = false;
+  int _syncEpoch = 0;
   int _pinFailures = 0;
   DateTime? _pinLockedUntil;
 
@@ -63,7 +64,7 @@ class KoiniStore extends ChangeNotifier {
       count++;
       date = DateTime(date.year, date.month, date.day - 1);
     }
-    return count;
+    return max(count, _data.remoteStreak);
   }
 
   int get longestStreak {
@@ -79,7 +80,7 @@ class KoiniStore extends ChangeNotifier {
       longest = max(longest, current);
       previous = day;
     }
-    return longest;
+    return max(longest, _data.remoteStreak);
   }
 
   int netSavings(Iterable<MoneyEntry> period) =>
@@ -142,6 +143,7 @@ class KoiniStore extends ChangeNotifier {
   }
 
   Future<void> clearLocalSession() async {
+    _syncEpoch++;
     _data = KoiniData();
     _pinFailures = 0;
     _pinLockedUntil = null;
@@ -152,15 +154,25 @@ class KoiniStore extends ChangeNotifier {
   Future<void> syncFromRemote() async {
     final repo = remote;
     if (repo == null || !repo.isSignedIn) return;
+    final epoch = _syncEpoch;
     try {
       final snapshot = await repo.fetchFamilySnapshot();
-      if (snapshot == null) return;
+      if (snapshot == null || epoch != _syncEpoch) return;
       if (snapshot.missions.isNotEmpty) {
         _remoteMissions = List.unmodifiable(snapshot.missions);
       }
+      final remoteUid = snapshot.userId ?? repo.currentUserId;
+      final switchedAccount =
+          (remoteUid != null &&
+              _data.ownerUserId != null &&
+              _data.ownerUserId != remoteUid) ||
+          (snapshot.anakId != null &&
+              _data.anakId != null &&
+              _data.anakId != snapshot.anakId);
+
       if (snapshot.anakId == null || snapshot.childName == null) {
         if (_data.hasProfile) {
-          _data = KoiniData();
+          _data = KoiniData()..ownerUserId = remoteUid;
           _pinFailures = 0;
           _pinLockedUntil = null;
           await storage.write(jsonEncode(_data.toJson()));
@@ -169,46 +181,62 @@ class KoiniStore extends ChangeNotifier {
         return;
       }
       if (snapshot.anakId != null && snapshot.childName != null) {
-        final next = KoiniData.fromJson(_data.toJson());
+        if (switchedAccount) {
+          _pinFailures = 0;
+          _pinLockedUntil = null;
+        }
+        final next = switchedAccount
+            ? KoiniData()
+            : KoiniData.fromJson(_data.toJson());
         next
+          ..ownerUserId = remoteUid
           ..anakId = snapshot.anakId
           ..name = snapshot.childName!
           ..age = snapshot.age ?? next.age
           ..tutorialDone = snapshot.tutorialDone ?? next.tutorialDone
+          ..remoteStreak = max(next.remoteStreak, snapshot.streakHari ?? 0)
           ..allowance = snapshot.allowance ?? next.allowance
           ..allowancePeriod = snapshot.period ?? next.allowancePeriod
           ..plan = snapshot.plan ?? next.plan;
         if (snapshot.split != null) {
           next.split = Map.of(snapshot.split!);
         }
-        if (snapshot.dreams.isNotEmpty || next.dreams.isEmpty) {
+        if (switchedAccount ||
+            snapshot.dreams.isNotEmpty ||
+            next.dreams.isEmpty) {
           next.dreams
             ..clear()
             ..addAll(snapshot.dreams);
         }
-        if (snapshot.entries.isNotEmpty || next.entries.isEmpty) {
+        if (switchedAccount ||
+            snapshot.entries.isNotEmpty ||
+            next.entries.isEmpty) {
           next.entries
             ..clear()
             ..addAll(snapshot.entries);
         }
-        if (snapshot.piggyChecks.isNotEmpty) {
+        if (switchedAccount || snapshot.piggyChecks.isNotEmpty) {
           next.piggyChecks
             ..clear()
             ..addAll(snapshot.piggyChecks);
         }
-        if (snapshot.challenges.isNotEmpty) {
+        if (switchedAccount || snapshot.challenges.isNotEmpty) {
           next.challenges
             ..clear()
             ..addAll(snapshot.challenges);
         }
-        if (snapshot.bonuses.isNotEmpty) {
+        if (switchedAccount || snapshot.bonuses.isNotEmpty) {
           next.bonuses
             ..clear()
             ..addAll(snapshot.bonuses);
         }
-        if (snapshot.missionScores.isNotEmpty) {
-          next.missionScores.addAll(snapshot.missionScores);
+        for (final entry in snapshot.missionScores.entries) {
+          next.missionScores[entry.key] = max(
+            next.missionScores[entry.key] ?? 0,
+            entry.value,
+          );
         }
+        if (epoch != _syncEpoch) return;
         await storage.write(jsonEncode(next.toJson()));
         _data = next;
       }
@@ -237,18 +265,23 @@ class KoiniStore extends ChangeNotifier {
   bool get hasLocalPin => _data.pin.isNotEmpty;
 
   String? checkPin(String pin) {
-    if (_pinLockedUntil?.isAfter(now) ?? false) {
+    final lockedUntil = _pinLockedUntil ?? _data.pinLockedUntil;
+    if (lockedUntil?.isAfter(now) ?? false) {
       return 'Terlalu banyak percobaan. Tunggu satu menit.';
     }
     if (_data.pin.isNotEmpty && _pinMatches(_data.pin, pin)) {
       _pinFailures = 0;
       _pinLockedUntil = null;
+      _data.pinLockedUntil = null;
       return null;
     }
     _pinFailures++;
     if (_pinFailures == 5) {
-      _pinLockedUntil = now.add(const Duration(minutes: 1));
+      final until = now.add(const Duration(minutes: 1));
+      _pinLockedUntil = until;
+      _data.pinLockedUntil = until;
       _pinFailures = 0;
+      storage.write(jsonEncode(_data.toJson())).catchError((_) {});
     }
     return 'PIN belum tepat. Coba lagi, ya.';
   }
@@ -262,57 +295,64 @@ class KoiniStore extends ChangeNotifier {
     required int limit,
     required bool reminders,
     required Map<Jar, int> split,
+    String parentName = '',
     AllowancePeriod period = AllowancePeriod.weekly,
   }) async {
-    final error = await _change((next) {
-      if (next.hasProfile) return 'Profil sudah dibuat.';
-      if (name.trim().isEmpty || age < 6 || age > 12) {
-        return 'Periksa nama dan usia.';
-      }
-      if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
-        return 'PIN harus terdiri dari 6 angka.';
-      }
-      next
-        ..name = name.trim()
-        ..age = age
-        ..email = email.trim()
-        ..pin = _newPinRecord(pin)
-        ..allowance = allowance
-        ..allowancePeriod = period
-        ..dailyLimit = limit
-        ..reminders = reminders;
-      if (!_validAmount(allowance) ||
-          !_validAmount(limit) ||
-          Jar.values.any((jar) => (split[jar] ?? -1) < 0) ||
-          split.values.fold<int>(0, (a, b) => a + b) != allowance) {
-        return 'Bagi seluruh uang saku ke tiga toples.';
-      }
-      next.split = Map.of(split);
-      return null;
-    });
-    if (error != null) return error;
+    if (_data.hasProfile) return 'Profil sudah dibuat.';
+    if (name.trim().isEmpty || age < 6 || age > 12) {
+      return 'Periksa nama dan usia.';
+    }
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      return 'PIN harus terdiri dari 6 angka.';
+    }
+    if (!_validAmount(allowance) ||
+        !_validAmount(limit) ||
+        Jar.values.any((jar) => (split[jar] ?? -1) < 0) ||
+        split.values.fold<int>(0, (a, b) => a + b) != allowance) {
+      return 'Bagi seluruh uang saku ke tiga toples.';
+    }
+
     final repo = remote;
+    int? createdId;
     if (repo != null && repo.isSignedIn) {
       try {
-        final createdId = await repo.saveOnboarding(
-          parentName: email.trim().isEmpty ? 'Ayah/Bunda' : email.trim(),
+        final effectiveParent = parentName.trim().isNotEmpty
+            ? parentName.trim()
+            : (email.trim().isEmpty ? 'Ayah/Bunda' : email.trim());
+        createdId = await repo.saveOnboarding(
+          parentName: effectiveParent,
           childName: name.trim(),
           age: age,
           allowance: allowance,
           period: period,
           split: split,
         );
-        if (createdId != null) {
-          await _change((next) {
-            next.anakId = createdId;
-            return null;
-          });
+        if (createdId == null) {
+          return 'Gagal menyimpan profil ke server. Periksa koneksi internet dan coba lagi.';
         }
       } catch (e) {
         debugPrint('Koini onboarding remote sync: $e');
+        return 'Gagal menyimpan profil ke server. Periksa koneksi internet dan coba lagi.';
       }
     }
-    return null;
+
+    return _change((next) {
+      if (next.hasProfile) return 'Profil sudah dibuat.';
+      next
+        ..ownerUserId = repo?.currentUserId
+        ..anakId = createdId
+        ..name = name.trim()
+        ..age = age
+        ..email = email.trim()
+        ..pin = _newPinRecord(pin)
+        ..pinLockedUntil = null
+        ..allowance = allowance
+        ..allowancePeriod = period
+        ..dailyLimit = limit
+        ..reminders = reminders
+        ..split = Map.of(split);
+      return null;
+    });
   }
 
   static Map<Jar, int> defaultSplit(int amount) => {
@@ -378,6 +418,7 @@ class KoiniStore extends ChangeNotifier {
     });
     if (error != null) return error;
     await _syncEntryToRemote(entry);
+    await _syncBadgesToRemote();
     return null;
   }
 
@@ -526,7 +567,7 @@ class KoiniStore extends ChangeNotifier {
     int target,
     int weekly,
   ) async {
-    final isPrimary = _data.dreams.isEmpty;
+    final isPrimary = _data.dreams.every((dream) => remaining(dream) == 0);
     String localId = '';
     final error = await _change((next) {
       if (image < 0 ||
@@ -562,18 +603,33 @@ class KoiniStore extends ChangeNotifier {
           isPrimary: isPrimary,
         );
         if (dbDreamId != null) {
+          final remoteId = '$dbDreamId';
           await _change((next) {
             final idx = next.dreams.indexWhere((d) => d.id == localId);
             if (idx >= 0) {
               final old = next.dreams[idx];
               next.dreams[idx] = Dream(
-                id: '$dbDreamId',
+                id: remoteId,
                 name: old.name,
                 image: old.image,
                 target: old.target,
                 weekly: old.weekly,
                 deadline: old.deadline,
               );
+            }
+            for (var i = 0; i < next.entries.length; i++) {
+              final e = next.entries[i];
+              if (e.dreamId == localId) {
+                next.entries[i] = MoneyEntry(
+                  kind: e.kind,
+                  date: e.date,
+                  amount: e.amount,
+                  note: e.note,
+                  changes: e.changes,
+                  dreamId: remoteId,
+                  category: e.category,
+                );
+              }
             }
             return null;
           });
@@ -582,6 +638,7 @@ class KoiniStore extends ChangeNotifier {
         debugPrint('Koini dream remote sync: $e');
       }
     }
+    await _syncBadgesToRemote();
     return null;
   }
 
@@ -762,7 +819,8 @@ class KoiniStore extends ChangeNotifier {
     String challengeId, {
     required bool succeeded,
   }) async {
-    MoneyEntry? rewardEntry;
+    final createdEntries = <MoneyEntry>[];
+    Dream? creditedDream;
     final targetStatus = succeeded
         ? ChallengeStatus.completed
         : ChallengeStatus.failed;
@@ -779,15 +837,37 @@ class KoiniStore extends ChangeNotifier {
         confirmedAt: now,
       );
       if (succeeded) {
-        rewardEntry = MoneyEntry(
-          kind: EntryKind.challengeReward,
-          date: now,
-          amount: item.reward,
-          note: 'Hadiah tantangan: ${item.title}',
-          changes: {Jar.tabung: item.reward},
-          dreamId: item.dreamId ?? activeDream?.id,
-        );
-        next.entries.add(rewardEntry!);
+        final dreamId = item.dreamId ?? activeDream?.id;
+        final targetDream = dreamId == null
+            ? null
+            : next.dreams.where((d) => d.id == dreamId).firstOrNull;
+        creditedDream = targetDream;
+        final dreamRem = targetDream == null ? 0 : remaining(targetDream);
+        final forDream = dreamRem > 0 ? min(item.reward, dreamRem) : 0;
+        final overflow = item.reward - forDream;
+        if (forDream > 0) {
+          final e = MoneyEntry(
+            kind: EntryKind.challengeReward,
+            date: now,
+            amount: forDream,
+            note: 'Hadiah tantangan: ${item.title}',
+            changes: {Jar.tabung: forDream},
+            dreamId: targetDream!.id,
+          );
+          createdEntries.add(e);
+          next.entries.add(e);
+        }
+        if (overflow > 0) {
+          final e = MoneyEntry(
+            kind: EntryKind.challengeReward,
+            date: now,
+            amount: overflow,
+            note: 'Hadiah tantangan: ${item.title}',
+            changes: {Jar.tabung: overflow},
+          );
+          createdEntries.add(e);
+          next.entries.add(e);
+        }
         _study(next);
       }
       return null;
@@ -806,9 +886,13 @@ class KoiniStore extends ChangeNotifier {
         debugPrint('Koini challenge resolve sync: ${e.runtimeType}');
       }
     }
-    if (rewardEntry case final entry?) {
+    for (final entry in createdEntries) {
       await _syncEntryToRemote(entry);
     }
+    if (creditedDream case final dream? when remaining(dream) == 0) {
+      await _markDreamAchievedRemote(dream);
+    }
+    await _syncBadgesToRemote();
     return null;
   }
 
@@ -867,7 +951,8 @@ class KoiniStore extends ChangeNotifier {
     String bonusId, {
     required bool succeeded,
   }) async {
-    MoneyEntry? bonusEntry;
+    final createdEntries = <MoneyEntry>[];
+    Dream? creditedDream;
     final targetStatus = succeeded ? BonusStatus.completed : BonusStatus.failed;
     final error = await _change((next) {
       final idx = next.bonuses.indexWhere((b) => b.id == bonusId);
@@ -881,15 +966,34 @@ class KoiniStore extends ChangeNotifier {
       }
       next.bonuses[idx] = item.copyWith(status: targetStatus);
       if (succeeded) {
-        bonusEntry = MoneyEntry(
-          kind: EntryKind.bonus,
-          date: now,
-          amount: item.bonusAmount,
-          note: 'Bonus tabungan (${rupiah(item.minSavings)})',
-          changes: {Jar.tabung: item.bonusAmount},
-          dreamId: activeDream?.id,
-        );
-        next.entries.add(bonusEntry!);
+        final targetDream = activeDream;
+        creditedDream = targetDream;
+        final dreamRem = targetDream == null ? 0 : remaining(targetDream);
+        final forDream = dreamRem > 0 ? min(item.bonusAmount, dreamRem) : 0;
+        final overflow = item.bonusAmount - forDream;
+        if (forDream > 0) {
+          final e = MoneyEntry(
+            kind: EntryKind.bonus,
+            date: now,
+            amount: forDream,
+            note: 'Bonus tabungan (${rupiah(item.minSavings)})',
+            changes: {Jar.tabung: forDream},
+            dreamId: targetDream!.id,
+          );
+          createdEntries.add(e);
+          next.entries.add(e);
+        }
+        if (overflow > 0) {
+          final e = MoneyEntry(
+            kind: EntryKind.bonus,
+            date: now,
+            amount: overflow,
+            note: 'Bonus tabungan (${rupiah(item.minSavings)})',
+            changes: {Jar.tabung: overflow},
+          );
+          createdEntries.add(e);
+          next.entries.add(e);
+        }
         _study(next);
       }
       return null;
@@ -907,9 +1011,13 @@ class KoiniStore extends ChangeNotifier {
         debugPrint('Koini bonus resolve sync: ${e.runtimeType}');
       }
     }
-    if (bonusEntry case final entry?) {
+    for (final entry in createdEntries) {
       await _syncEntryToRemote(entry);
     }
+    if (creditedDream case final dream? when remaining(dream) == 0) {
+      await _markDreamAchievedRemote(dream);
+    }
+    await _syncBadgesToRemote();
     return null;
   }
 
@@ -927,9 +1035,11 @@ class KoiniStore extends ChangeNotifier {
     );
     if (alreadyRecorded) return 0;
 
-    final leftover = _data.entries
+    final historicalLeftover = _data.entries
         .where((entry) => !dayStart(entry.date).isAfter(prev.end))
         .fold<int>(0, (sum, entry) => sum + (entry.changes[Jar.jajan] ?? 0));
+    final currentJajan = balance(Jar.jajan);
+    final leftover = min(historicalLeftover, currentJajan);
     if (leftover <= 0) return 0;
 
     int moved = leftover;
@@ -941,6 +1051,10 @@ class KoiniStore extends ChangeNotifier {
         periodStart: prev.start,
         periodEnd: prev.end,
       );
+      if (rpcMoved == null) {
+        // Network/RPC error: do not mark period swept so it retries later.
+        return 0;
+      }
       if (rpcMoved <= 0) {
         await _change((next) {
           next.lastSweptPeriodEnd = endKey;
@@ -948,25 +1062,49 @@ class KoiniStore extends ChangeNotifier {
         });
         return 0;
       }
-      moved = rpcMoved;
+      moved = min(rpcMoved, max(0, balance(Jar.jajan)));
+      if (moved <= 0) return 0;
     }
 
     final primaryDream = activeDream;
+    final dreamRem = primaryDream == null ? 0 : remaining(primaryDream);
+    final forDream = dreamRem > 0 ? min(moved, dreamRem) : 0;
+    final overflow = moved - forDream;
     final error = await _change((next) {
       next.lastSweptPeriodEnd = endKey;
-      next.entries.add(
-        MoneyEntry(
-          kind: EntryKind.leftoverTransfer,
-          date: prev.end,
-          amount: moved,
-          note: 'Sisa jajan ${dateLabel(prev.start)} - ${dateLabel(prev.end)}',
-          changes: {Jar.jajan: -moved, Jar.tabung: moved},
-          dreamId: primaryDream?.id,
-        ),
-      );
+      final sweepNote =
+          'Sisa jajan ${dateLabel(prev.start)} - ${dateLabel(prev.end)}';
+      if (forDream > 0) {
+        next.entries.add(
+          MoneyEntry(
+            kind: EntryKind.leftoverTransfer,
+            date: prev.end,
+            amount: forDream,
+            note: sweepNote,
+            changes: {Jar.jajan: -forDream, Jar.tabung: forDream},
+            dreamId: primaryDream!.id,
+          ),
+        );
+      }
+      if (overflow > 0) {
+        next.entries.add(
+          MoneyEntry(
+            kind: EntryKind.leftoverTransfer,
+            date: prev.end,
+            amount: overflow,
+            note: sweepNote,
+            changes: {Jar.jajan: -overflow, Jar.tabung: overflow},
+          ),
+        );
+      }
       return null;
     });
-    return error == null ? moved : 0;
+    if (error != null) return 0;
+    if (primaryDream != null && remaining(primaryDream) == 0) {
+      await _markDreamAchievedRemote(primaryDream);
+    }
+    await _syncBadgesToRemote();
+    return moved;
   }
 
   Future<String?> settings({
@@ -999,6 +1137,7 @@ class KoiniStore extends ChangeNotifier {
       return 'PIN harus terdiri dari 6 angka.';
     }
     next.pin = _newPinRecord(pin);
+    next.pinLockedUntil = null;
     _pinFailures = 0;
     _pinLockedUntil = null;
     return null;
@@ -1095,6 +1234,7 @@ class KoiniStore extends ChangeNotifier {
       final next = KoiniData.fromJson(_data.toJson());
       final error = update(next);
       if (error != null) return error;
+      _syncEpoch++;
       await storage.write(jsonEncode(next.toJson()));
       _data = next;
       notifyListeners();

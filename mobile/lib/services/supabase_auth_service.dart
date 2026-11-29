@@ -104,7 +104,7 @@ final class SupabaseAuthService implements AuthService {
   @override
   Future<AccountSession> signInWithEmail(String email, String password) async {
     final trimmed = email.trim();
-    if (trimmed.isEmpty || password.length < 6) {
+    if (!_looksLikeEmail(trimmed) || password.length < 6) {
       throw const AuthFailure(
         'Isi email yang valid dan kata sandi minimal 6 karakter.',
       );
@@ -135,7 +135,7 @@ final class SupabaseAuthService implements AuthService {
     String? name,
   }) async {
     final trimmed = email.trim();
-    if (trimmed.isEmpty || password.length < 6) {
+    if (!_looksLikeEmail(trimmed) || password.length < 6) {
       throw const AuthFailure(
         'Isi email yang valid dan kata sandi minimal 6 karakter.',
       );
@@ -179,13 +179,23 @@ final class SupabaseAuthService implements AuthService {
         return 'Akun ini masuk dengan Google. Keluar dari profil lalu masuk ulang untuk mengatur PIN baru.';
       }
       try {
-        final session = await signInWithGoogle();
-        if (session.email.toLowerCase() != email.toLowerCase()) {
+        final googleSignIn = GoogleSignIn.instance;
+        if (!_googleInitialized) {
+          await googleSignIn.initialize(
+            serverClientId: SupabaseConfig.googleWebClientId,
+          );
+          _googleInitialized = true;
+        }
+        final account = await googleSignIn.authenticate();
+        if (account.email.toLowerCase() != email.toLowerCase()) {
           return 'Gunakan akun Google yang sama ($email).';
         }
         return null;
-      } on AuthFailure catch (error) {
-        return error.message;
+      } on GoogleSignInException catch (error) {
+        if (error.code == GoogleSignInExceptionCode.canceled) {
+          return 'Verifikasi Google dibatalkan.';
+        }
+        return 'Verifikasi Google belum berhasil. Coba lagi.';
       } catch (_) {
         return 'Verifikasi Google belum berhasil. Coba lagi.';
       }
@@ -227,10 +237,17 @@ final class SupabaseAuthService implements AuthService {
     );
   }
 
+  static bool _looksLikeEmail(String value) =>
+      RegExp(r'^\S+@\S+\.\S+$').hasMatch(value);
+
   String _friendlyAuthMessage(String raw) {
     final lower = raw.toLowerCase();
     if (lower.contains('invalid login credentials')) {
       return 'Email atau kata sandi belum tepat.';
+    }
+    if (lower.contains('invalid email') ||
+        lower.contains('unable to validate email')) {
+      return 'Format alamat email belum benar.';
     }
     if (lower.contains('email not confirmed')) {
       return 'Email belum dikonfirmasi. Periksa kotak masuk emailmu.';

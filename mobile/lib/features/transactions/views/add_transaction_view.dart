@@ -184,8 +184,22 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
           bright: true,
           child: Row(
             children: [
-              const Expanded(child: Text('Nominal')),
-              heading(rupiah(amount), size: 30, color: KColors.gold),
+              const Text('Nominal'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: heading(
+                      rupiah(amount),
+                      size: 30,
+                      color: KColors.gold,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

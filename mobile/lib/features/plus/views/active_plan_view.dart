@@ -42,7 +42,7 @@ class _ActivePlanViewState extends ConsumerState<ActivePlanView> {
   Widget buildPage(BuildContext context) => Celebration(
     title: 'Koini Plus aktif!',
     message:
-        'Paket ${model.plan.label} · ${model.plan.price}\nAktivasi simulasi',
+        'Paket ${model.plan.label} · ${model.plan.price}\n${widget.store.isRemoteConnected ? 'Seluruh fitur Koini Plus sudah terbuka' : 'Aktivasi simulasi'}',
     button: 'Kembali ke Ringkasan',
     details: [
       KRow(

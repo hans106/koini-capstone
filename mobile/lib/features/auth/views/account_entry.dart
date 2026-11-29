@@ -102,9 +102,14 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
           TextButton(
             onPressed: state.busy
                 ? null
-                : () => signUp
-                      ? returnToLogin(context)
-                      : openPage(context, KRoute.signUp),
+                : () {
+                    model.clearError();
+                    if (signUp) {
+                      returnToLogin(context);
+                    } else {
+                      openPage(context, KRoute.signUp);
+                    }
+                  },
             child: Text(
               signUp ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar',
             ),

@@ -41,7 +41,7 @@ class _BadgeGalleryViewState extends ConsumerState<BadgeGalleryView> {
     return KPage(
       title: 'Galeri lencana',
       subtitle: '${earned.length} lencana sudah kamu peroleh',
-      footer: KButton('Kembali ke Profil', onTap: () => Navigator.pop(context)),
+      footer: KButton('Kembali', onTap: () => Navigator.pop(context)),
       children: [
         Wrap(
           spacing: 7,

@@ -70,14 +70,17 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
   Future<void> confirmPlan() async {
     if (!model.beginConfirmation()) return;
     final plan = model.selected;
-    final canUseMidtrans = widget.store.isRemoteConnected && plan != Plan.free;
+    final isLive = widget.store.isRemoteConnected;
+    final canUseMidtrans = isLive && plan != Plan.free;
     final choice = await showDialog<String>(
       context: context,
       useRootNavigator: false,
       builder: (dialog) => AlertDialog(
         title: heading('Konfirmasi paket'),
         content: Text(
-          canUseMidtrans
+          plan == Plan.free
+              ? 'Beralih kembali ke paket Gratis? Fitur dasar Koini tetap aktif selamanya.'
+              : canUseMidtrans
               ? '${plan.label} · ${plan.price}\n\nBayar menggunakan Midtrans Sandbox (uang uji coba) atau aktifkan simulasi instan.'
               : '${plan.label} · ${plan.price}\n\nAktivasi ini adalah simulasi. Tidak ada pembayaran.',
         ),
@@ -98,7 +101,11 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
           ] else
             FilledButton(
               onPressed: () => Navigator.pop(dialog, 'demo'),
-              child: const Text('Aktifkan paket demo'),
+              child: Text(
+                plan == Plan.free
+                    ? 'Gunakan paket Gratis'
+                    : 'Aktifkan paket demo',
+              ),
             ),
         ],
       ),
@@ -147,31 +154,32 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
     if (!mounted) return;
     setState(() => _lastSession = session);
 
-    Future<void> openCheckout() async {
+    Future<bool> openCheckout() async {
       final uri = Uri.parse(session.redirectUrl);
       if (kIsWeb) {
-        await launchUrl(
+        return launchUrl(
           uri,
           mode: LaunchMode.externalApplication,
           webOnlyWindowName: '_blank',
         );
-        return;
       }
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       if (!opened && mounted) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return launchUrl(uri, mode: LaunchMode.externalApplication);
       }
+      return opened;
     }
 
-    await openCheckout();
+    final launched = await openCheckout();
     if (!mounted) return;
 
-    await _showMidtransStatusDialog(session);
+    await _showMidtransStatusDialog(session, popupBlocked: kIsWeb && !launched);
   }
 
   Future<void> _showMidtransStatusDialog(
-    MidtransCheckoutSession session,
-  ) async {
+    MidtransCheckoutSession session, {
+    bool popupBlocked = false,
+  }) async {
     Future<void> reopenCheckout() async {
       final uri = Uri.parse(session.redirectUrl);
       if (kIsWeb) {
@@ -188,8 +196,9 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
       }
     }
 
-    var statusText =
-        'Setelah bayar di Midtrans Sandbox, kembali ke Koini — status dicek otomatis atau tekan "Cek status".';
+    var statusText = popupBlocked
+        ? 'Tab pembayaran diblokir browser. Ketuk "Buka lagi" untuk membuka halaman Midtrans Sandbox, lalu tekan "Cek status".'
+        : 'Setelah bayar di Midtrans Sandbox, kembali ke Koini — status dicek otomatis atau tekan "Cek status".';
     var checking = false;
     var dialogClosed = false;
 
@@ -301,9 +310,11 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
       onTap: model.canConfirm ? confirmPlan : null,
     ),
     children: [
-      const KCallout(
+      KCallout(
         'Pilihan Ayah/Bunda',
-        'Belajar lebih jauh bersama Koini Plus. Aktivasi paket menggunakan PIN.',
+        widget.store.isRemoteConnected
+            ? 'Belajar lebih jauh bersama Koini Plus. Pembayaran uji coba menggunakan Midtrans Sandbox.'
+            : 'Belajar lebih jauh bersama Koini Plus. Aktivasi paket tersedia dalam mode demo.',
       ),
       if (_lastSession case final pending?) ...[
         const Gap(8),
@@ -399,7 +410,9 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
       ),
       const Gap(9),
       caption(
-        'Fitur dasar tetap gratis. Aktivasi paket dalam mode demo.',
+        widget.store.isRemoteConnected
+            ? 'Fitur dasar tetap gratis. Pembayaran Koini Plus menggunakan Midtrans Sandbox (uang uji coba).'
+            : 'Fitur dasar tetap gratis. Aktivasi paket dalam mode demo.',
         color: KColors.mint,
         align: TextAlign.center,
       ),

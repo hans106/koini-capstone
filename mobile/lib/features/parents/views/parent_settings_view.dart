@@ -55,13 +55,14 @@ class _ParentSettingsViewState extends ConsumerState<ParentSettingsView> {
           padding: EdgeInsets.zero,
           child: SwitchListTile(
             title: const Text('Cerita Koini'),
-            subtitle: caption('Cerita edukasi pilihan · Demo Koini Plus'),
+            subtitle: caption('Cerita edukasi pilihan · Koini Plus'),
             value: form.stories,
             onChanged: (value) {
               if (!form.hasPlus) {
                 plusGate(
                   context,
                   yearly: false,
+                  feature: 'Cerita Koini',
                   parentAccess: () => showPlus(context),
                 );
               } else {

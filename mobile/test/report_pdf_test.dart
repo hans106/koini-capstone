@@ -39,6 +39,38 @@ void main() {
     expect(data.fileName, 'rapor-koini-2026-11.pdf');
   });
 
+  test(
+    'monthly report handles emoji, curly quotes, and zero-net transfers',
+    () async {
+      final data = ReportPdfData(
+        child: 'Raka’s — 🚲',
+        periodStart: DateTime(2026, 11),
+        generatedAt: DateTime(2026, 11, 29),
+        jars: {
+          for (final jar in Jar.values) jar: (planned: 40000, actual: 25000),
+        },
+        savings: 25000,
+        missions: '3/5',
+        challengeCount: 1,
+        challengeRewards: 20000,
+        bonusRewards: 10000,
+        badges: const ['Dermawan cilik ★'],
+        history: [
+          MoneyEntry(
+            kind: EntryKind.transfer,
+            date: DateTime(2026, 11, 4),
+            amount: 15000,
+            note: '',
+            changes: const {Jar.jajan: -15000, Jar.tabung: 15000},
+          ),
+        ],
+      );
+      final bytes = await buildReportPdf(data);
+      expect(latin1.decode(bytes.sublist(0, 5)), '%PDF-');
+      expect(bytes.length, greaterThan(1000));
+    },
+  );
+
   group('exportPdf', () {
     late KoiniStore store;
     late ParentOverviewViewModel model;

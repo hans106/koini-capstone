@@ -47,7 +47,12 @@ class _KoiniStoryViewState extends ConsumerState<KoiniStoryView> {
           if (permitted) {
             model.reveal();
           } else if (!model.hasPlus) {
-            plusGate(context, yearly: false, parentAccess: widget.parentAccess);
+            plusGate(
+              context,
+              yearly: false,
+              feature: 'Cerita Koini',
+              parentAccess: widget.parentAccess,
+            );
           } else {
             widget.parentAccess();
           }
@@ -67,7 +72,7 @@ class _KoiniStoryViewState extends ConsumerState<KoiniStoryView> {
           ),
           const Gap(7),
         ],
-        caption('Cerita dalam mode demo mengikuti topik pilihanmu.'),
+        caption('Cerita edukasi mengikuti topik pilihanmu.'),
       ],
     );
   }

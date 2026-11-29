@@ -11,8 +11,10 @@ class TransactionHistoryViewModel extends StoreViewModel {
   TransactionTotals get totals => TransactionTotals.fromEntries(week);
   List<MoneyEntry> get week => _store.thisWeek;
   Map<DateTime, List<MoneyEntry>> get byDate {
+    final sorted = [..._store.entries]
+      ..sort((a, b) => b.date.compareTo(a.date));
     final groups = <DateTime, List<MoneyEntry>>{};
-    for (final entry in _store.entries) {
+    for (final entry in sorted) {
       (groups[dayStart(entry.date)] ??= []).add(entry);
     }
     return groups;
@@ -27,22 +29,27 @@ class StructuredHistoryViewModel extends TransactionHistoryViewModel {
 
   EntryKind? _filter;
   EntryKind? get filter => _filter;
-  DateTime get firstDay => weekStart(_store.now);
+  DateTime get firstDay => periodStart(_store.now, _store.allowancePeriod);
+  List<MoneyEntry> get periodEntries => _store.currentPeriodEntries;
 
   void select(EntryKind? value) {
     _filter = value;
     changed();
   }
 
-  Iterable<MoneyEntry> get visibleEntries => week.where(
-    (entry) =>
-        filter == null ||
-        (filter == EntryKind.income ? entry.income > 0 : entry.kind == filter),
-  );
+  Iterable<MoneyEntry> get visibleEntries => periodEntries.where((entry) {
+    if (filter == null) return true;
+    if (filter == EntryKind.income) return entry.income > 0;
+    if (filter == EntryKind.save) {
+      return entry.kind == EntryKind.save ||
+          (entry.changes[Jar.tabung] ?? 0) > 0;
+    }
+    return entry.kind == filter;
+  });
 
   Iterable<({EntryKind kind, Jar jar, int amount, int planned, double ratio})>
   get summaries sync* {
-    final period = week;
+    final period = periodEntries;
     for (final (kind, jar) in [
       (EntryKind.spend, Jar.jajan),
       (EntryKind.save, Jar.tabung),
@@ -65,7 +72,9 @@ class StructuredHistoryViewModel extends TransactionHistoryViewModel {
 
   Map<String, int> get spendingByCategory {
     final amounts = <String, int>{};
-    for (final entry in week.where((entry) => entry.kind == EntryKind.spend)) {
+    for (final entry in periodEntries.where(
+      (entry) => entry.kind == EntryKind.spend,
+    )) {
       final name = entry.category ?? 'Tanpa kategori';
       amounts.update(
         name,

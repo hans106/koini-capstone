@@ -145,6 +145,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
               plusGate(
                 context,
                 yearly: false,
+                feature: 'Tantangan Hadiah',
                 parentAccess: () => showPlus(context),
               );
             }
@@ -161,6 +162,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
               plusGate(
                 context,
                 yearly: false,
+                feature: 'Bonus Tabungan',
                 parentAccess: () => showPlus(context),
               );
             }

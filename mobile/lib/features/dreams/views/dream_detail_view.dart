@@ -42,6 +42,18 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
   Widget build(BuildContext context) {
     ref.watch(_provider);
     final dream = model.find(widget.id);
+    if (dream == null) {
+      return KPage(
+        title: 'Detail impian',
+        footer: KButton('Kembali', onTap: () => Navigator.pop(context)),
+        children: const [
+          KCallout(
+            'Impian diperbarui',
+            'Data impian sedang disinkronkan. Kembali ke daftar impian untuk melihat perubahan.',
+          ),
+        ],
+      );
+    }
     final progress = model.progress(dream);
     final remaining = model.remaining(dream);
     final next = [
@@ -127,10 +139,10 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
                       ),
                       caption(
                         progress * 100 >= milestone
-                            ? 'Terlewati'
+                            ? (milestone == 100 ? 'Terwujud' : 'Terlewati')
                             : milestone == next
                             ? 'Berikutnya'
-                            : 'Terwujud',
+                            : 'Menunggu',
                       ),
                     ],
                   ),

@@ -31,8 +31,13 @@ class ParentOverviewViewModel extends StoreViewModel {
   int get spent => _store.amountFor(EntryKind.spend, entries);
   int get emailAmount => alert ? _store.balance(Jar.tabung) : savings;
   bool get alerts => _store.alerts;
-  String get missionFraction =>
-      '${_store.scores.length}/${_store.catalogMissions.length}';
+  String get missionFraction {
+    final completed = _store.catalogMissions
+        .where((m) => _store.scores.containsKey(m.id))
+        .length;
+    return '$completed/${_store.catalogMissions.length}';
+  }
+
   int get weeklyChange {
     final previous = periodStart.subtract(const Duration(days: 7));
     return savings -
@@ -46,9 +51,16 @@ class ParentOverviewViewModel extends StoreViewModel {
   }
 
   int get _plannedReceipts {
-    if (!monthly) return 1;
-    final firstMonday = (DateTime.monday - periodStart.weekday) % 7 + 1;
-    return today.day < firstMonday ? 0 : 1 + (today.day - firstMonday) ~/ 7;
+    switch (_store.allowancePeriod) {
+      case AllowancePeriod.daily:
+        return monthly ? today.day : today.weekday;
+      case AllowancePeriod.weekly:
+        if (!monthly) return 1;
+        final firstMonday = (DateTime.monday - periodStart.weekday) % 7 + 1;
+        return today.day < firstMonday ? 1 : 1 + (today.day - firstMonday) ~/ 7;
+      case AllowancePeriod.monthly:
+        return 1;
+    }
   }
 
   Map<Jar, ({int planned, int actual})> get jarReport {
