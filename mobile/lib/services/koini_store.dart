@@ -234,6 +234,8 @@ class KoiniStore extends ChangeNotifier {
     return parts.length == 3 && _hashPin(pin, parts[1]) == parts[2];
   }
 
+  bool get hasLocalPin => _data.pin.isNotEmpty;
+
   String? checkPin(String pin) {
     if (_pinLockedUntil?.isAfter(now) ?? false) {
       return 'Terlalu banyak percobaan. Tunggu satu menit.';
@@ -987,6 +989,18 @@ class KoiniStore extends ChangeNotifier {
       return 'PIN harus terdiri dari 6 angka.';
     }
     next.pin = _newPinRecord(pin);
+    return null;
+  });
+
+  /// Mengatur ulang PIN lokal setelah orang tua lolos verifikasi akun
+  /// atau saat akun lama masuk dari perangkat/browser baru.
+  Future<String?> resetPin(String pin) => _change((next) {
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      return 'PIN harus terdiri dari 6 angka.';
+    }
+    next.pin = _newPinRecord(pin);
+    _pinFailures = 0;
+    _pinLockedUntil = null;
     return null;
   });
 

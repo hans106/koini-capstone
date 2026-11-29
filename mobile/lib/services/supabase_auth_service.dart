@@ -23,6 +23,18 @@ final class SupabaseAuthService implements AuthService {
   bool get isLiveBackend => true;
 
   @override
+  bool get usesGoogleProvider {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final provider = user.appMetadata['provider'];
+    if (provider == 'google') return true;
+    final providers = user.appMetadata['providers'];
+    return providers is List &&
+        providers.contains('google') &&
+        !providers.contains('email');
+  }
+
+  @override
   AccountSession? get currentSession {
     final user = _client.auth.currentUser;
     if (user == null) return null;
@@ -152,6 +164,43 @@ final class SupabaseAuthService implements AuthService {
       throw const AuthFailure(
         'Gagal mendaftar. Periksa koneksi internet dan coba lagi.',
       );
+    }
+  }
+
+  @override
+  Future<String?> verifyParentForPinReset({String? password}) async {
+    final user = _client.auth.currentUser;
+    final email = user?.email?.trim() ?? '';
+    if (user == null || email.isEmpty) {
+      return 'Sesi orang tua tidak aktif. Silakan masuk ulang.';
+    }
+    if (usesGoogleProvider) {
+      if (kIsWeb || !SupabaseConfig.hasGoogleClientId) {
+        return 'Akun ini masuk dengan Google. Keluar dari profil lalu masuk ulang untuk mengatur PIN baru.';
+      }
+      try {
+        final session = await signInWithGoogle();
+        if (session.email.toLowerCase() != email.toLowerCase()) {
+          return 'Gunakan akun Google yang sama ($email).';
+        }
+        return null;
+      } on AuthFailure catch (error) {
+        return error.message;
+      } catch (_) {
+        return 'Verifikasi Google belum berhasil. Coba lagi.';
+      }
+    }
+    final pwd = password ?? '';
+    if (pwd.length < 6) {
+      return 'Masukkan kata sandi akun orang tua (minimal 6 karakter).';
+    }
+    try {
+      await _client.auth.signInWithPassword(email: email, password: pwd);
+      return null;
+    } on AuthException catch (error) {
+      return _friendlyAuthMessage(error.message);
+    } catch (_) {
+      return 'Gagal memverifikasi akun. Periksa koneksi internet.';
     }
   }
 

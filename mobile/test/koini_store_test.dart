@@ -375,4 +375,20 @@ void main() {
       expect(earnedNames, contains('Penjaga celengan'));
     },
   );
+
+  test(
+    'resetPin replaces forgotten PIN with salted hash and clears lockout',
+    () async {
+      for (var i = 0; i < 5; i++) {
+        expect(store.checkPin('999999'), isNotNull);
+      }
+      expect(store.checkPin('123456'), contains('Tunggu'));
+      expect(await store.resetPin('123'), isNotNull);
+      expect(await store.resetPin('246810'), isNull);
+      expect(storage.saved, contains('"pin":"v1:'));
+      expect(storage.saved, isNot(contains('246810')));
+      expect(store.hasLocalPin, isTrue);
+      expect(store.checkPin('246810'), isNull);
+    },
+  );
 }

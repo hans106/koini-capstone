@@ -16,6 +16,7 @@ class AccountSession {
 abstract interface class AuthService {
   AccountSession? get currentSession;
   bool get isLiveBackend;
+  bool get usesGoogleProvider;
 
   Future<AccountSession> signIn();
   Future<AccountSession> signUp();
@@ -26,6 +27,7 @@ abstract interface class AuthService {
     String password, {
     String? name,
   });
+  Future<String?> verifyParentForPinReset({String? password});
   Future<void> signOut();
 }
 
@@ -38,6 +40,9 @@ final class DemoAuthService implements AuthService {
 
   @override
   bool get isLiveBackend => false;
+
+  @override
+  bool get usesGoogleProvider => false;
 
   @override
   Future<AccountSession> signIn() async {
@@ -72,6 +77,9 @@ final class DemoAuthService implements AuthService {
     );
     return _session!;
   }
+
+  @override
+  Future<String?> verifyParentForPinReset({String? password}) async => null;
 
   @override
   Future<void> signOut() async {

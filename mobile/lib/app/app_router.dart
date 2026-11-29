@@ -304,11 +304,18 @@ Widget _screen(
       buttonLabel: 'Aktifkan paket demo',
       verify: extra.verify,
     ),
+    KRoute.parentPin when !store.hasLocalPin => ParentPinView(
+      title: 'Buat PIN perangkat',
+      prompt: 'Akun ini belum memiliki PIN lokal di perangkat ini. Buat PIN 6 digit untuk Area Orang Tua.',
+      buttonLabel: 'Simpan PIN & buka',
+      verify: store.resetPin,
+    ),
     KRoute.parentPin => ParentPinView(
       title: 'PIN orang tua',
       prompt: 'Masukkan PIN 6 digit untuk membuka pengawasan di HP ini.',
       recovery: true,
       verify: (pin) async => store.checkPin(pin),
+      onResetPin: store.resetPin,
     ),
     KRoute.parentDashboard => ParentDashboardView(store: store),
     KRoute.parentReport || KRoute.monthlyReport => ParentReportView(
