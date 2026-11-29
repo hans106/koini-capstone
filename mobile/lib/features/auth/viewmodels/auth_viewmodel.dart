@@ -48,8 +48,9 @@ class AuthViewModel extends Notifier<AuthState> {
     try {
       final session = await action();
       if (!ref.mounted) return;
-      state = AuthState(session: session);
       await ref.read(koiniStoreProvider).syncFromRemote();
+      if (!ref.mounted) return;
+      state = AuthState(session: session);
     } on AuthFailure catch (failure) {
       if (ref.mounted) {
         state = AuthState(error: failure.message);

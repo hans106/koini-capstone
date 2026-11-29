@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:koini/services/auth_service.dart';
 import 'package:koini/services/supabase_config.dart';
@@ -68,6 +69,9 @@ final class SupabaseAuthService implements AuthService {
     } on AuthFailure {
       rethrow;
     } on GoogleSignInException catch (error) {
+      debugPrint(
+        'Koini Google Sign-In error: ${error.code} (${error.description})',
+      );
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const AuthFailure('Login Google dibatalkan.');
       }
@@ -75,8 +79,10 @@ final class SupabaseAuthService implements AuthService {
         'Login Google gagal. Pastikan SHA-1 dan Google OAuth sudah aktif.',
       );
     } on AuthException catch (error) {
+      debugPrint('Koini Supabase Auth error: ${error.message}');
       throw AuthFailure(_friendlyAuthMessage(error.message));
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Koini Google Sign-In unexpected error: $error');
       throw const AuthFailure(
         'Tidak bisa terhubung ke Google. Periksa koneksi internet.',
       );
