@@ -11,6 +11,7 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<RewardChallengeViewModel, RewardChallengeView>(
@@ -71,6 +72,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
     final ok = await model.confirm(item.id, succeeded: succeeded);
     if (!mounted) return;
     if (ok) {
+      if (succeeded) SfxService.celebrate();
       note(
         context,
         succeeded
@@ -108,8 +110,8 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
                 heading('Buat tantangan baru', size: 18),
                 const Gap(8),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     for (final kind in ChallengeKind.values)
                       Pill(
@@ -143,7 +145,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
                   hint: '10000',
                   onChanged: model.setReward,
                 ),
-                const Gap(10),
+                const Gap(14),
                 KButton(
                   'Tambah tantangan',
                   small: true,

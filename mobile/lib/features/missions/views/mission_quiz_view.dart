@@ -11,6 +11,7 @@ import 'package:koini/features/missions/viewmodels/mission_quiz_viewmodel.dart';
 import 'package:koini/models/mission.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<MissionQuizViewModel, MissionQuizView>(
@@ -42,6 +43,7 @@ class _MissionQuizViewState extends ConsumerState<MissionQuizView> {
       return;
     }
     final (:score, :awarded, error: _) = result;
+    SfxService.celebrate();
     await openPage<void>(
       context,
       KRoute.celebration,
@@ -136,7 +138,16 @@ class _MissionQuizViewState extends ConsumerState<MissionQuizView> {
                       : KColors.error
                 : null,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-            onTap: selected == null ? () => quiz.answer(i) : null,
+            onTap: selected == null
+                ? () {
+                    quiz.answer(i);
+                    if (i == question.correct) {
+                      SfxService.correct();
+                    } else {
+                      SfxService.wrong();
+                    }
+                  }
+                : null,
             child: Center(
               child: heading(
                 question.options[i],

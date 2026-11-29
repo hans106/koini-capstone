@@ -9,6 +9,7 @@ import 'package:koini/features/jars/viewmodels/piggy_check_viewmodel.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<PiggyCheckViewModel, PiggyCheckView>(
@@ -36,6 +37,7 @@ class _PiggyCheckViewState extends ConsumerState<PiggyCheckView> {
     }
     final check = model.lastSaved;
     if (check == null) return;
+    SfxService.coin();
     final diff = check.difference;
     final title = diff == 0
         ? 'Pas! Catatanmu cocok!'

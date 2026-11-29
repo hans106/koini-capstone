@@ -13,6 +13,7 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<HomeViewModel, HomeView>((ref, view) => HomeViewModel(view.store));
@@ -43,6 +44,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     _checkedLeftover = true;
     final moved = await model.sweepLeftoverJajan();
     if (!mounted || moved <= 0) return;
+    SfxService.celebrate();
     await kSheet(
       context,
       'Sisa jajan masuk tabungan!',
@@ -250,6 +252,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               if (confirmed != true || !context.mounted) return;
               if (model.busy) return;
               final received = await model.receiveAllowance();
+              if (received) SfxService.coin();
               if (context.mounted) {
                 note(
                   context,

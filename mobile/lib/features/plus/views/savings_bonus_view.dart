@@ -11,6 +11,7 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<SavingsBonusViewModel, SavingsBonusView>(
@@ -51,6 +52,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
     final ok = await model.create();
     if (!mounted) return;
     if (ok) {
+      SfxService.coin();
       note(context, 'Janji Bonus Tabungan berhasil dibuat!');
     } else {
       note(
@@ -64,6 +66,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
     final ok = await model.resolve(item.id, succeeded: succeeded);
     if (!mounted) return;
     if (ok) {
+      if (succeeded) SfxService.celebrate();
       note(
         context,
         succeeded
@@ -137,8 +140,8 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
                 caption('Durasi menjaga tabungan'),
                 const Gap(5),
                 Wrap(
-                  spacing: 7,
-                  runSpacing: 6,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     for (final days in [7, 14, 30])
                       Pill(
@@ -148,7 +151,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
                       ),
                   ],
                 ),
-                const Gap(10),
+                const Gap(14),
                 KButton(
                   'Buat janji bonus',
                   small: true,

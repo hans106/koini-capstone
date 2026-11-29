@@ -51,7 +51,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
             secondary: true,
             onTap: () => Navigator.pop(context),
           ),
-          const Gap(7),
+          const Gap(10),
           KButton(
             'Detail perkembangan',
             onTap: () => openPage(context, KRoute.parentReport),

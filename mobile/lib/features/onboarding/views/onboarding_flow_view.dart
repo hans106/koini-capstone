@@ -80,6 +80,10 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
 
   Future<void> next() async {
     FocusScope.of(context).unfocus();
+    final session = ref.read(authViewModelProvider).session;
+    if (session != null && session.email.isNotEmpty) {
+      form.changeEmail(session.email);
+    }
     if (await form.next() && mounted) enterChildArea(context, widget.store);
   }
 

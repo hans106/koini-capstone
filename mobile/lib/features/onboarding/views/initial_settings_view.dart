@@ -58,13 +58,6 @@ class InitialSettingsView {
       ),
     ),
     const Gap(),
-    KField(
-      'Email orang tua (opsional)',
-      email,
-      email: true,
-      onChanged: form.changeEmail,
-    ),
-    const Gap(),
     KCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,16 +74,6 @@ class InitialSettingsView {
           ],
           Keypad(pin: true, onDigit: form.enterPinDigit),
         ],
-      ),
-    ),
-    const Gap(),
-    KCard(
-      padding: EdgeInsets.zero,
-      child: SwitchListTile(
-        title: const Text('Pengingat ringkasan mingguan'),
-        subtitle: caption('Preferensi demo di perangkat'),
-        value: form.reminders,
-        onChanged: form.setReminders,
       ),
     ),
   ];

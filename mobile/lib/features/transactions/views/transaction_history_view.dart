@@ -57,17 +57,20 @@ class _TransactionHistoryViewState
         ),
         Totals(model.totals),
         const Gap(16),
-        if (groups.isEmpty)
+        if (groups.isEmpty) ...[
           const KCallout(
             'Belum ada catatan',
             'Catat uang yang kamu terima atau pakai hari ini.',
           ),
+          const Gap(14),
+        ],
         for (final group in groups.entries) ...[
           heading(model.labelFor(group.key), size: 16),
           const Gap(6),
-          for (final entry in group.value) ...[EntryRow(entry), const Gap(7)],
+          for (final entry in group.value) ...[EntryRow(entry), const Gap(8)],
           const Gap(6),
         ],
+        const Gap(6),
         KButton(
           'Catat uang baru',
           onTap: () => openPage(context, KRoute.transaction),

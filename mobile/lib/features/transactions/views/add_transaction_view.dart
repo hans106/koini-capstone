@@ -11,6 +11,7 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<TransactionViewModel, AddTransactionView>(
@@ -80,6 +81,11 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
       return;
     }
     final completed = form.completed;
+    if (completed) {
+      SfxService.celebrate();
+    } else {
+      SfxService.coin();
+    }
     await openPage<void>(
       context,
       KRoute.celebration,
@@ -159,10 +165,10 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
       children: [
         if (widget.kind != EntryKind.bonus && widget.dream == null) ...[
           caption('Pilih kategori'),
-          const Gap(6),
+          const Gap(8),
           Wrap(
-            spacing: 5,
-            runSpacing: 5,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final option in options)
                 Pill(
@@ -172,7 +178,7 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
                 ),
             ],
           ),
-          const Gap(10),
+          const Gap(12),
         ],
         KCard(
           bright: true,
