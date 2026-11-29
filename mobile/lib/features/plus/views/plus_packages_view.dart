@@ -42,7 +42,30 @@ class PlusPackagesView extends ConsumerStatefulWidget {
   ConsumerState<PlusPackagesView> createState() => _PlusPackagesViewState();
 }
 
-class _PlusPackagesViewState extends ConsumerState<PlusPackagesView> {
+class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
+    with WidgetsBindingObserver {
+  Future<void> Function()? _onResumeCheck;
+  MidtransCheckoutSession? _lastSession;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _onResumeCheck?.call();
+    }
+  }
+
   Future<void> confirmPlan() async {
     if (!model.beginConfirmation()) return;
     final plan = model.selected;
@@ -121,95 +144,124 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView> {
       return;
     }
     if (!mounted) return;
+    setState(() => _lastSession = session);
 
     Future<void> openCheckout() async {
       final uri = Uri.parse(session.redirectUrl);
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       if (!opened && mounted) {
-        note(context, 'Browser tidak dapat membuka halaman Midtrans.');
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     }
 
     await openCheckout();
     if (!mounted) return;
 
+    await _showMidtransStatusDialog(session);
+  }
+
+  Future<void> _showMidtransStatusDialog(
+    MidtransCheckoutSession session,
+  ) async {
+    Future<void> reopenCheckout() async {
+      final uri = Uri.parse(session.redirectUrl);
+      final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+      if (!opened && mounted) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
+
     var statusText =
-        'Selesaikan pembayaran di Midtrans Sandbox (bisa pakai simulator QRIS/VA/GoPay), lalu tekan "Cek status".';
+        'Setelah bayar di Midtrans Sandbox, kembali ke Koini — status dicek otomatis atau tekan "Cek status".';
     var checking = false;
+    var dialogClosed = false;
 
     final paid = await showDialog<bool>(
       context: context,
       useRootNavigator: false,
       barrierDismissible: false,
       builder: (dialog) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: heading('Pembayaran Midtrans'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${plan.label} · ${rupiah(session.amount)}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+        builder: (dialogContext, setDialogState) {
+          Future<void> runCheck() async {
+            if (checking || dialogClosed || !dialog.mounted) return;
+            setDialogState(() {
+              checking = true;
+              statusText = 'Memeriksa status ke Midtrans Sandbox...';
+            });
+            try {
+              final result = await widget.store.checkMidtransStatus(
+                session.orderId,
+              );
+              if (dialogClosed || !dialog.mounted) return;
+              if (result.paid) {
+                dialogClosed = true;
+                Navigator.pop(dialog, true);
+                return;
+              }
+              setDialogState(() {
+                checking = false;
+                statusText = result.message;
+              });
+            } on FormatException catch (error) {
+              if (dialogClosed || !dialog.mounted) return;
+              setDialogState(() {
+                checking = false;
+                statusText = error.message;
+              });
+            } catch (_) {
+              if (dialogClosed || !dialog.mounted) return;
+              setDialogState(() {
+                checking = false;
+                statusText = 'Gagal memeriksa status. Pastikan internet aktif.';
+              });
+            }
+          }
+
+          _onResumeCheck = runCheck;
+
+          return AlertDialog(
+            title: heading('Pembayaran Midtrans'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${session.plan.label} · ${rupiah(session.amount)}',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const Gap(4),
+                caption('Order ID: ${session.orderId}'),
+                const Gap(10),
+                Text(statusText),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: checking
+                    ? null
+                    : () {
+                        dialogClosed = true;
+                        Navigator.pop(dialog, false);
+                      },
+                child: const Text('Tutup'),
               ),
-              const Gap(4),
-              caption('Order ID: ${session.orderId}'),
-              const Gap(10),
-              Text(statusText),
+              TextButton(
+                onPressed: checking ? null : reopenCheckout,
+                child: const Text('Buka lagi'),
+              ),
+              FilledButton(
+                onPressed: checking ? null : runCheck,
+                child: Text(checking ? 'Memeriksa...' : 'Cek status'),
+              ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: checking ? null : () => Navigator.pop(dialog, false),
-              child: const Text('Tutup'),
-            ),
-            TextButton(
-              onPressed: checking ? null : openCheckout,
-              child: const Text('Buka lagi'),
-            ),
-            FilledButton(
-              onPressed: checking
-                  ? null
-                  : () async {
-                      setDialogState(() {
-                        checking = true;
-                        statusText = 'Memeriksa status ke Midtrans Sandbox...';
-                      });
-                      try {
-                        final result = await widget.store.checkMidtransStatus(
-                          session.orderId,
-                        );
-                        if (!dialog.mounted) return;
-                        if (result.paid) {
-                          Navigator.pop(dialog, true);
-                          return;
-                        }
-                        setDialogState(() {
-                          checking = false;
-                          statusText = result.message;
-                        });
-                      } on FormatException catch (error) {
-                        if (!dialog.mounted) return;
-                        setDialogState(() {
-                          checking = false;
-                          statusText = error.message;
-                        });
-                      } catch (_) {
-                        if (!dialog.mounted) return;
-                        setDialogState(() {
-                          checking = false;
-                          statusText = 'Gagal memeriksa status. Pastikan internet aktif.';
-                        });
-                      }
-                    },
-              child: Text(checking ? 'Memeriksa...' : 'Cek status'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
+    _onResumeCheck = null;
     if (paid == true && mounted) {
-      await _finishActivation(plan);
+      setState(() => _lastSession = null);
+      await _finishActivation(session.plan);
     }
   }
 
@@ -236,6 +288,16 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView> {
         'Pilihan Ayah/Bunda',
         'Belajar lebih jauh bersama Koini Plus. Aktivasi paket menggunakan PIN.',
       ),
+      if (_lastSession case final pending?) ...[
+        const Gap(8),
+        KRow(
+          'Cek pembayaran Midtrans terakhir',
+          '${pending.plan.label} · ${pending.orderId}',
+          color: KColors.gold,
+          bright: true,
+          onTap: () => _showMidtransStatusDialog(pending),
+        ),
+      ],
       const Gap(),
       heading('Pilih paket', size: 18),
       const Gap(6),

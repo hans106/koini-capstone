@@ -200,6 +200,18 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (!statusResponse.ok && statusCode !== '200' && statusCode !== '201') {
+      return jsonResponse(
+        {
+          error:
+            typeof statusData.status_message === 'string'
+              ? `Midtrans (${statusCode || statusResponse.status}): ${statusData.status_message}`
+              : 'Gagal memeriksa status transaksi ke Midtrans Sandbox.',
+        },
+        502,
+      );
+    }
+
     const txStatus = String(statusData.transaction_status ?? 'pending');
     const fraudStatus = String(statusData.fraud_status ?? '');
     const grossAmount = Math.round(Number(statusData.gross_amount ?? 0));
@@ -216,7 +228,7 @@ Deno.serve(async (req) => {
       payment_type: statusData.payment_type ?? null,
       message: paid
         ? 'Pembayaran Sandbox terkonfirmasi!'
-        : `Status transaksi saat ini: ${txStatus}. Selesaikan simulasi bayar lalu tekan Cek status lagi.`,
+        : `Status Midtrans: ${txStatus} (nominal: Rp${grossAmount}). Selesaikan simulasi bayar lalu tekan Cek status lagi.`,
     });
   }
 
