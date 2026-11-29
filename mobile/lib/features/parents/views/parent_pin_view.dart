@@ -190,9 +190,15 @@ class _PinResetDialogState extends State<_PinResetDialog> {
     super.dispose();
   }
 
+  bool get _useNativeGoogle =>
+      widget.auth.isLiveBackend &&
+      widget.auth.usesGoogleProvider &&
+      !kIsWeb &&
+      SupabaseConfig.hasGoogleClientId;
+
   Future<void> _submit() async {
     final isLive = widget.auth.isLiveBackend;
-    final usesGoogle = isLive && widget.auth.usesGoogleProvider;
+    final usesGoogle = _useNativeGoogle;
     final newPin = _pinController.text.trim();
     final confirmPin = _confirmController.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(newPin)) {
@@ -235,9 +241,7 @@ class _PinResetDialogState extends State<_PinResetDialog> {
   @override
   Widget build(BuildContext context) {
     final isLive = widget.auth.isLiveBackend;
-    final usesGoogle = isLive && widget.auth.usesGoogleProvider;
-    final googleUnavailable =
-        usesGoogle && (kIsWeb || !SupabaseConfig.hasGoogleClientId);
+    final usesGoogle = _useNativeGoogle;
     final email = widget.auth.currentSession?.email ?? '';
 
     return PopScope(
@@ -250,43 +254,39 @@ class _PinResetDialogState extends State<_PinResetDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                googleUnavailable
-                    ? 'Akun ini masuk dengan Google ($email). Untuk mengatur PIN baru di browser, keluar akun dari tab Profil lalu masuk ulang.'
-                    : !isLive
+                !isLive
                     ? 'Mode demo: PIN bawaan 123456. Kamu bisa langsung buat PIN baru 6 angka di bawah.'
                     : usesGoogle
                     ? 'Verifikasi akun Google ($email) untuk membuat PIN baru di perangkat ini.'
                     : 'Masukkan kata sandi akun orang tua${email.isNotEmpty ? ' ($email)' : ''} untuk membuat PIN baru.',
               ),
-              if (!googleUnavailable) ...[
-                const Gap(12),
-                if (isLive && !usesGoogle) ...[
-                  KField(
-                    'Kata sandi akun',
-                    _passwordController,
-                    secret: true,
-                    hint: 'Kata sandi login Koini',
-                  ),
-                  const Gap(10),
-                ],
+              const Gap(12),
+              if (isLive && !usesGoogle) ...[
                 KField(
-                  'PIN baru (6 angka)',
-                  _pinController,
-                  numeric: true,
+                  'Kata sandi akun',
+                  _passwordController,
                   secret: true,
-                  length: 6,
-                  hint: 'Contoh: 123456',
+                  hint: 'Kata sandi login Koini',
                 ),
                 const Gap(10),
-                KField(
-                  'Ulangi PIN baru',
-                  _confirmController,
-                  numeric: true,
-                  secret: true,
-                  length: 6,
-                  hint: 'Ketik ulang 6 angka',
-                ),
               ],
+              KField(
+                'PIN baru (6 angka)',
+                _pinController,
+                numeric: true,
+                secret: true,
+                length: 6,
+                hint: 'Contoh: 123456',
+              ),
+              const Gap(10),
+              KField(
+                'Ulangi PIN baru',
+                _confirmController,
+                numeric: true,
+                secret: true,
+                length: 6,
+                hint: 'Ketik ulang 6 angka',
+              ),
               if (_errorText != null) ...[
                 const Gap(8),
                 caption(_errorText!, color: KColors.error),
@@ -297,17 +297,16 @@ class _PinResetDialogState extends State<_PinResetDialog> {
         actions: [
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context, false),
-            child: Text(googleUnavailable ? 'Mengerti' : 'Batal'),
+            child: const Text('Batal'),
           ),
-          if (!googleUnavailable)
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: Text(
-                _busy
-                    ? 'Memverifikasi...'
-                    : (usesGoogle ? 'Verifikasi Google' : 'Simpan PIN baru'),
-              ),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: Text(
+              _busy
+                  ? 'Memverifikasi...'
+                  : (usesGoogle ? 'Verifikasi Google' : 'Simpan PIN baru'),
             ),
+          ),
         ],
       ),
     );

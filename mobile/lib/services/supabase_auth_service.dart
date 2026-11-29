@@ -222,10 +222,12 @@ final class SupabaseAuthService implements AuthService {
     if (user == null || email.isEmpty) {
       return 'Sesi orang tua tidak aktif. Silakan masuk ulang.';
     }
-    if (usesGoogleProvider) {
-      if (kIsWeb || !SupabaseConfig.hasGoogleClientId) {
-        return 'Akun ini masuk dengan Google. Keluar dari profil lalu masuk ulang untuk mengatur PIN baru.';
-      }
+    final useNativeGoogle =
+        usesGoogleProvider &&
+        !kIsWeb &&
+        SupabaseConfig.hasGoogleClientId &&
+        (password == null || password.isEmpty);
+    if (useNativeGoogle) {
       try {
         final googleSignIn = GoogleSignIn.instance;
         if (!_googleInitialized) {
