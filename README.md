@@ -20,7 +20,7 @@ Dari survei 12 orang tua (9 responden dengan anak di usia target 6–12 tahun):
 - **Sisa jajan otomatis ke tabungan:** di akhir periode, sisa toples Jajan dipindahkan otomatis ke toples Tabung melalui fungsi database (`sisa_jajan`) yang idempoten, lengkap dengan notifikasi pengingat memasukkan uang tunai ke celengan.
 - **Catat uang & Cek Celengan:** catat jajan, menabung ke impian, berbagi, dan uang masuk di luar uang saku, serta layar **Cek Celengan** untuk mencocokkan uang tunai fisik dengan catatan aplikasi.
 - **Rasi Impianku:** impian utama terisi otomatis dari tabungan, progres digambar sebagai rasi bintang, disertai perkiraan waktu tercapai otomatis dan pembaruan status `tercapai`.
-- **Misi cerita (50 soal kuis literasi keuangan OJK):** 5 topik (*butuh atau mau, menabung bertahap, mengatur jajan, menahan keinginan, promo*) × 2 level (10 misi × 5 soal), disertai penjelasan benar/salah, bintang, streak, dan galeri **9 lencana** tersinkron ke `lencana_anak`.
+- **Misi cerita (50 soal kuis literasi keuangan OJK):** 5 topik (*butuh atau mau, menabung bertahap, mengatur jajan, menahan keinginan, promo*) × 2 level (10 misi × 5 soal), disertai penjelasan benar/salah, efek suara (SFX) umpan balik, bintang, streak, dan galeri **9 lencana** tersinkron ke `lencana_anak`.
 - **Panduan pertama kali:** tutorial singkat 4 langkah saat anak pertama kali membuka aplikasi.
 - **Area orang tua (terkunci PIN):** Ringkasan dengan grafik batang mingguan, Detail perkembangan & riwayat per hari, Atur uang saku, Ganti PIN, dan kelola Koini Plus.
 - **Koini Plus (Rp5.000/bulan atau Rp50.000/tahun — Midtrans Sandbox & simulasi):** membuka **Tantangan Hadiah** (orang tua membuat tantangan & mengonfirmasi hadiah masuk ke impian), **Bonus Tabungan** (janji bonus jika tabungan utuh sampai waktu tertentu), serta **Rapor Uang Bulanan** lengkap dengan grafik mingguan dan **ekspor PDF**.
@@ -33,7 +33,7 @@ Prototipe interaktif (hasil desain Figma V3): <https://hans106.github.io/koini-v
 
 | Bagian | Teknologi |
 |---|---|
-| Aplikasi mobile | Flutter (Dart), Android. `flutter_riverpod`, `go_router`, `supabase_flutter`, `google_sign_in`, `flutter_secure_storage`, `crypto`, `intl`, `pdf`, `printing`, `url_launcher` |
+| Aplikasi mobile | Flutter (Dart), Android. `flutter_riverpod`, `go_router`, `supabase_flutter`, `google_sign_in`, `flutter_secure_storage`, `crypto`, `intl`, `pdf`, `printing`, `url_launcher`, `audioplayers` |
 | Backend & database | Supabase: PostgreSQL (14 tabel), Auth (Google Sign-In & Email), Row Level Security (RLS), Postgres Function (`sisa_jajan`), Edge Function (`midtrans-checkout`) |
 | Pembayaran uji coba | Midtrans Snap **Sandbox** via Supabase Edge Function (Server Key tersimpan di Supabase Secrets, tidak pernah masuk APK) |
 | Konten kuis | Bank 50 soal cerita acuan buku literasi keuangan OJK tingkat SD (*Mengenal Jasa Keuangan* / SikapiUangmu), tersimpan di PostgreSQL |
@@ -56,9 +56,9 @@ supabase/    Konfigurasi Supabase CLI, migrasi skema 14 tabel + RLS + fungsi sis
 | Setup proyek Flutter (Android) & UI seluruh layar utama | Selesai |
 | Setup Supabase (14 tabel, RLS, fungsi `sisa_jajan`, seed 50 soal OJK & 9 lencana) | Selesai |
 | Integrasi Flutter ↔ Supabase (Auth, repository 14 tabel, katalog misi dari DB, sinkronisasi `lencana_anak`) | Selesai |
-| Fitur MVP lengkap (3 periode uang saku, sisa jajan otomatis, Cek Celengan, panduan 4 langkah, PIN SHA-256, grafik ringkasan, Tantangan Hadiah, Bonus Tabungan, Rapor Bulanan + Ekspor PDF, Midtrans Sandbox) | Selesai |
+| Fitur MVP lengkap (3 periode uang saku, sisa jajan otomatis, Cek Celengan, panduan 4 langkah, PIN SHA-256, grafik ringkasan, Tantangan Hadiah, Bonus Tabungan, Rapor Bulanan + Ekspor PDF, Midtrans Sandbox, efek suara SFX) | Selesai |
 | Uji end-to-end 14 tabel di emulator Android + isolasi RLS 2 akun | Selesai |
-| Finalisasi rilis (konfigurasi Google Sign-In OAuth & build APK rilis) | Sedang berjalan |
+| Finalisasi rilis (konfigurasi Google Sign-In OAuth asli & build APK rilis) | Selesai |
 
 Progres per tugas dicatat di papan Kanban (GitHub Projects).
 
