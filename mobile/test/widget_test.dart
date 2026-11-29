@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koini/app/koini_app.dart';
 import 'package:koini/core/theme/koini_theme.dart';
 import 'package:koini/features/auth/views/login_view.dart';
+import 'package:koini/features/auth/views/reset_password_view.dart';
 import 'package:koini/features/auth/views/sign_up_view.dart';
 import 'package:koini/features/dreams/views/create_dream_view.dart';
 import 'package:koini/features/dreams/views/dream_detail_view.dart';
@@ -267,6 +268,7 @@ void main() {
     final screens = <Widget>[
       const LoginView(),
       const SignUpView(),
+      const ResetPasswordView(),
       JarDetailView(store: store, jar: Jar.tabung),
       WeeklySummaryView(store: store),
       AddTransactionView(store: store, kind: EntryKind.save, dream: dream),

@@ -9,6 +9,7 @@ import 'package:koini/models/mission.dart';
 
 import '../models/koini_data.dart';
 import 'koini_storage.dart';
+import 'supabase_config.dart';
 import 'supabase_koini_repository.dart';
 
 class KoiniStore extends ChangeNotifier {
@@ -136,6 +137,7 @@ class KoiniStore extends ChangeNotifier {
       _data = KoiniData();
     }
     notifyListeners();
+    if (SupabaseConfig.pendingPasswordRecovery) return;
     await syncFromRemote().timeout(
       const Duration(seconds: 8),
       onTimeout: () => debugPrint('Koini remote sync timed out on startup'),

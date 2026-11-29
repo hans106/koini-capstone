@@ -17,7 +17,10 @@ abstract interface class AuthService {
   AccountSession? get currentSession;
   bool get isLiveBackend;
   bool get usesGoogleProvider;
+  bool get hasPendingPasswordRecovery;
+  String? get initialAuthError;
 
+  void consumeInitialRecovery();
   Future<AccountSession> signIn();
   Future<AccountSession> signUp();
   Future<AccountSession> signInWithGoogle();
@@ -27,6 +30,8 @@ abstract interface class AuthService {
     String password, {
     String? name,
   });
+  Future<String?> sendPasswordResetEmail(String email);
+  Future<String?> updatePassword(String newPassword);
   Future<String?> verifyParentForPinReset({String? password});
   Future<void> signOut();
 }
@@ -43,6 +48,15 @@ final class DemoAuthService implements AuthService {
 
   @override
   bool get usesGoogleProvider => false;
+
+  @override
+  bool get hasPendingPasswordRecovery => false;
+
+  @override
+  String? get initialAuthError => null;
+
+  @override
+  void consumeInitialRecovery() {}
 
   @override
   Future<AccountSession> signIn() async {
@@ -77,6 +91,15 @@ final class DemoAuthService implements AuthService {
     );
     return _session!;
   }
+
+  @override
+  Future<String?> sendPasswordResetEmail(String email) async => null;
+
+  @override
+  Future<String?> updatePassword(String newPassword) async =>
+      newPassword.length < 6
+      ? 'Kata sandi baru harus minimal 6 karakter.'
+      : null;
 
   @override
   Future<String?> verifyParentForPinReset({String? password}) async => null;

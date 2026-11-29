@@ -23,15 +23,24 @@ final class SupabaseAuthService implements AuthService {
   bool get isLiveBackend => true;
 
   @override
+  bool get hasPendingPasswordRecovery => SupabaseConfig.pendingPasswordRecovery;
+
+  @override
+  String? get initialAuthError => SupabaseConfig.initialRecoveryError;
+
+  @override
+  void consumeInitialRecovery() => SupabaseConfig.consumeInitialRecovery();
+
+  @override
   bool get usesGoogleProvider {
     final user = _client.auth.currentUser;
     if (user == null) return false;
-    final provider = user.appMetadata['provider'];
-    if (provider == 'google') return true;
     final providers = user.appMetadata['providers'];
-    return providers is List &&
-        providers.contains('google') &&
-        !providers.contains('email');
+    if (providers is List) {
+      if (providers.contains('email')) return false;
+      return providers.contains('google');
+    }
+    return user.appMetadata['provider'] == 'google';
   }
 
   @override
@@ -168,6 +177,45 @@ final class SupabaseAuthService implements AuthService {
   }
 
   @override
+  Future<String?> sendPasswordResetEmail(String email) async {
+    final trimmed = email.trim();
+    if (!_looksLikeEmail(trimmed)) {
+      return 'Masukkan alamat email yang valid.';
+    }
+    try {
+      await _client.auth.resetPasswordForEmail(
+        trimmed,
+        redirectTo: SupabaseConfig.passwordResetRedirectUrl,
+      );
+      return null;
+    } on AuthException catch (error) {
+      debugPrint('Koini password reset error: ${error.message}');
+      return _friendlyAuthMessage(error.message);
+    } catch (_) {
+      return 'Gagal mengirim tautan reset. Periksa koneksi internet dan coba lagi.';
+    }
+  }
+
+  @override
+  Future<String?> updatePassword(String newPassword) async {
+    if (newPassword.length < 6) {
+      return 'Kata sandi baru harus minimal 6 karakter.';
+    }
+    if (_client.auth.currentSession == null) {
+      return 'Sesi pemulihan sudah berakhir. Minta tautan baru lewat Lupa kata sandi.';
+    }
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+      return null;
+    } on AuthException catch (error) {
+      debugPrint('Koini update password error: ${error.message}');
+      return _friendlyAuthMessage(error.message);
+    } catch (_) {
+      return 'Gagal menyimpan kata sandi baru. Periksa koneksi internet dan coba lagi.';
+    }
+  }
+
+  @override
   Future<String?> verifyParentForPinReset({String? password}) async {
     final user = _client.auth.currentUser;
     final email = user?.email?.trim() ?? '';
@@ -256,8 +304,15 @@ final class SupabaseAuthService implements AuthService {
         lower.contains('already exists')) {
       return 'Email ini sudah terdaftar. Silakan masuk.';
     }
-    if (lower.contains('rate limit')) {
-      return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+    if (lower.contains('same password') ||
+        lower.contains('different from the old')) {
+      return 'Kata sandi baru harus berbeda dari kata sandi sebelumnya.';
+    }
+    if (lower.contains('weak password') || lower.contains('at least 6')) {
+      return 'Kata sandi minimal 6 karakter dan lebih sulit ditebak.';
+    }
+    if (lower.contains('rate limit') || lower.contains('over_email_send')) {
+      return 'Batas pengiriman email tercapai. Tunggu beberapa saat lalu coba lagi.';
     }
     return 'Gagal memproses akun. Periksa koneksi dan coba lagi.';
   }

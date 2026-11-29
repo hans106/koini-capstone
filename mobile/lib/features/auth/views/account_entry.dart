@@ -47,6 +47,20 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
     }
   }
 
+  Future<void> _openForgotPasswordDialog(AuthViewModel model) async {
+    FocusScope.of(context).unfocus();
+    model.clearError();
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text.trim(),
+        onSend: model.sendPasswordResetEmail,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(authViewModelProvider);
@@ -55,7 +69,14 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
     final signUp = widget.signUp;
 
     return KPage(
-      leading: signUp ? KBack(onTap: () => returnToLogin(context)) : null,
+      leading: signUp
+          ? KBack(
+              onTap: () {
+                model.clearError();
+                returnToLogin(context);
+              },
+            )
+          : null,
       back: signUp,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
@@ -178,14 +199,146 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
           Text(error, style: const TextStyle(color: KColors.error)),
         ],
         if (!signUp)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => openPage(context, KRoute.welcome),
-              child: const Text('Kenali Koini'),
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: state.busy
+                    ? null
+                    : () => openPage(context, KRoute.welcome),
+                child: const Text('Kenali Koini'),
+              ),
+              if (isLive)
+                TextButton(
+                  onPressed: state.busy
+                      ? null
+                      : () => _openForgotPasswordDialog(model),
+                  child: const Text('Lupa kata sandi?'),
+                ),
+            ],
           ),
       ],
     );
   }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.onSend,
+  });
+
+  final String initialEmail;
+  final Future<String?> Function(String email) onSend;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _email;
+  bool _busy = false;
+  bool _sent = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _email = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final trimmed = _email.text.trim();
+    if (!RegExp(r'^\S+@\S+\.\S+$').hasMatch(trimmed)) {
+      setState(() => _error = 'Masukkan alamat email yang valid.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await widget.onSend(trimmed);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _sent = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: AlertDialog(
+      title: heading('Lupa kata sandi?', size: 20),
+      content: SingleChildScrollView(
+        child: _sent
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tautan atur ulang kata sandi telah dikirim ke ${_email.text.trim()}.',
+                  ),
+                  const Gap(8),
+                  caption(
+                    'Buka kotak masuk emailmu (periksa juga folder Spam), ketuk tautan reset, lalu buat kata sandi baru. Setelah itu kamu bisa masuk kembali di Web maupun Android.',
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  caption(
+                    'Khusus akun yang daftar pakai Email & Kata sandi. Akun Google diatur lewat pengaturan akun Google.',
+                  ),
+                  const Gap(10),
+                  KField(
+                    'Email Ayah/Bunda',
+                    _email,
+                    email: true,
+                    hint: 'ayah.bunda@email.com',
+                  ),
+                  if (_error != null) ...[
+                    const Gap(8),
+                    Text(_error!, style: const TextStyle(color: KColors.error)),
+                  ],
+                ],
+              ),
+      ),
+      actions: _sent
+          ? [
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Mengerti'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: _busy ? null : () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: Text(_busy ? 'Mengirim...' : 'Kirim tautan'),
+              ),
+            ],
+    ),
+  );
 }

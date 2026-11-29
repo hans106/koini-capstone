@@ -7,6 +7,7 @@ import 'package:koini/core/providers/app_providers.dart';
 import 'package:koini/core/widgets/koini_ui.dart';
 import 'package:koini/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:koini/features/auth/views/login_view.dart';
+import 'package:koini/features/auth/views/reset_password_view.dart';
 import 'package:koini/features/auth/views/sign_up_view.dart';
 import 'package:koini/features/dreams/views/create_dream_view.dart';
 import 'package:koini/features/dreams/views/dream_detail_view.dart';
@@ -45,6 +46,7 @@ import 'package:koini/services/smart_plan.dart';
 enum KRoute {
   login('/masuk'),
   signUp('/daftar'),
+  resetPassword('/atur-ulang-sandi'),
   welcome('/selamat-datang'),
   onboarding('/pengaturan-awal'),
   jar('/toples/:jar'),
@@ -118,11 +120,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         return path == _splash ? null : _splash;
       }
 
+      final authState = ref.read(authViewModelProvider);
+      if (authState.passwordRecovery) {
+        return path == KRoute.resetPassword.path
+            ? null
+            : KRoute.resetPassword.path;
+      }
+      if (path == KRoute.resetPassword.path) {
+        return authState.signedIn
+            ? (store.hasProfile ? _childHome : KRoute.onboarding.path)
+            : KRoute.login.path;
+      }
+
       final onAccountPage =
           path == KRoute.login.path ||
           path == KRoute.signUp.path ||
           path == KRoute.welcome.path;
-      if (!ref.read(authViewModelProvider).signedIn) {
+      if (!authState.signedIn) {
         return onAccountPage ? null : KRoute.login.path;
       }
       if (!store.hasProfile) {
@@ -217,13 +231,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
   );
   ref.listen(launchProvider, (_, _) => router.refresh());
-  ref.listen(authViewModelProvider.select((state) => state.signedIn), (
-    _,
-    signedIn,
-  ) {
-    if (!signedIn) parent.unlocked = false;
-    router.refresh();
-  });
+  ref.listen(
+    authViewModelProvider.select(
+      (state) => (signedIn: state.signedIn, recovery: state.passwordRecovery),
+    ),
+    (_, next) {
+      if (!next.signedIn) parent.unlocked = false;
+      router.refresh();
+    },
+  );
   var lastHasProfile = store.hasProfile;
   void onStoreChanged() {
     if (store.hasProfile != lastHasProfile) {
@@ -281,6 +297,7 @@ Widget _screen(
   return switch (route) {
     KRoute.login => const LoginView(),
     KRoute.signUp => const SignUpView(),
+    KRoute.resetPassword => const ResetPasswordView(),
     KRoute.welcome => WelcomeView(store: store),
     KRoute.onboarding => OnboardingFlowView(store: store),
     KRoute.jar when jar != null => JarDetailView(store: store, jar: jar),
