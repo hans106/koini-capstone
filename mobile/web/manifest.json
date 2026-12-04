@@ -1,11 +1,11 @@
 {
-    "name": "Koini — Teman Pintar Uang Saku",
+    "name": "Koini — Bijak Mengelola Koin Sejak Dini",
     "short_name": "Koini",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0B1034",
     "theme_color": "#0B1034",
-    "description": "Teman pintar uang saku untuk anak usia 6–12 tahun dan orang tua.",
+    "description": "Bijak mengelola koin sejak dini. Membangun financial wisdom untuk anak usia 6–12 tahun dan orang tua.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

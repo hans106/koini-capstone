@@ -28,18 +28,18 @@ class WelcomeView extends StatelessWidget {
       ),
       const Gap(2),
       const Text(
-        'TEMAN PINTAR UANG SAKU',
+        'BIJAK MENGELOLA KOIN SEJAK DINI',
         textAlign: TextAlign.center,
         style: TextStyle(
-          fontSize: 13,
-          letterSpacing: 2,
+          fontSize: 12,
+          letterSpacing: 1.5,
           fontWeight: FontWeight.w800,
         ),
       ),
       const Gap(10),
-      heading('Belajar menabung sejak dini', size: 22, align: TextAlign.center),
+      heading('Belajar menabung jadi seru', size: 22, align: TextAlign.center),
       caption(
-        'Langkah kecil hari ini, impian besar nanti.',
+        'Membangun financial wisdom sejak dini untuk wujudkan impianmu.',
         align: TextAlign.center,
       ),
       const Gap(14),

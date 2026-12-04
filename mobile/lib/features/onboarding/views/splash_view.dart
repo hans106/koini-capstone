@@ -30,10 +30,11 @@ class SplashView extends StatelessWidget {
                       semanticLabel: 'Koini',
                     ),
                     const Text(
-                      'TEMAN PINTAR UANG SAKU',
+                      'BIJAK MENGELOLA KOIN SEJAK DINI',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12,
-                        letterSpacing: 2,
+                        fontSize: 11.5,
+                        letterSpacing: 1.5,
                         fontWeight: FontWeight.w800,
                       ),
                     ),

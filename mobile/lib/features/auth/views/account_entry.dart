@@ -145,7 +145,9 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
         ),
         const Gap(6),
         Text(
-          signUp ? 'Siapkan Koini untuk anak.' : 'Masuk untuk mengawasi Koini.',
+          signUp
+              ? 'Bijak mengelola koin sejak dini — siapkan Koini untuk anak.'
+              : 'Bijak mengelola koin sejak dini — masuk untuk mengawasi Koini.',
         ),
         const Gap(13),
         KCard(

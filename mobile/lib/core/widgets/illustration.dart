@@ -38,9 +38,6 @@ class Mascot extends StatelessWidget {
             ]
           : const [],
     ),
-    child: Image.asset(
-      'assets/images/${coin ? 'mascot' : 'bird'}.png',
-      fit: BoxFit.contain,
-    ),
+    child: Image.asset('assets/images/mascot.png', fit: BoxFit.contain),
   );
 }
