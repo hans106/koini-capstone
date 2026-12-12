@@ -199,10 +199,47 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
     final remaining = model.remaining(dream);
     final purchased = model.isPurchased(dream);
     final next = [
+      10,
       25,
       50,
+      75,
       100,
     ].where((value) => progress * 100 < value).firstOrNull;
+
+    Widget milestoneTile(int milestone) {
+      final reached = progress * 100 >= milestone;
+      final isNext = milestone == next;
+      return Expanded(
+        child: KCard(
+          border: isNext
+              ? KColors.gold
+              : reached
+              ? KColors.mint
+              : null,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
+          child: Column(
+            children: [
+              heading(
+                '$milestone%',
+                size: 19,
+                color: reached
+                    ? KColors.mint
+                    : isNext
+                    ? KColors.gold
+                    : Colors.white,
+              ),
+              caption(
+                reached
+                    ? (milestone == 100 ? 'Terwujud' : 'Terlewati')
+                    : isNext
+                    ? 'Berikutnya'
+                    : 'Menunggu',
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return KPage(
       title: dream.name,
       footer: KButton(
@@ -247,7 +284,9 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         ),
         Constellation(progress),
         caption(
-          '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)}',
+          remaining == 0
+              ? '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Tercapai!'
+              : '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)} · ~${model.simulation(dream).weeks} minggu lagi',
           align: TextAlign.center,
         ),
         if (purchased) ...[
@@ -292,41 +331,18 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         const Gap(6),
         Row(
           children: [
-            for (final milestone in [25, 50, 100]) ...[
-              if (milestone != 25) const SizedBox(width: 6),
-              Expanded(
-                child: KCard(
-                  border: milestone == next
-                      ? KColors.gold
-                      : progress * 100 >= milestone
-                      ? KColors.mint
-                      : null,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 9,
-                    horizontal: 3,
-                  ),
-                  child: Column(
-                    children: [
-                      heading(
-                        '$milestone%',
-                        size: 19,
-                        color: progress * 100 >= milestone
-                            ? KColors.mint
-                            : milestone == next
-                            ? KColors.gold
-                            : Colors.white,
-                      ),
-                      caption(
-                        progress * 100 >= milestone
-                            ? (milestone == 100 ? 'Terwujud' : 'Terlewati')
-                            : milestone == next
-                            ? 'Berikutnya'
-                            : 'Menunggu',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            for (final milestone in const [10, 25, 50]) ...[
+              if (milestone != 10) const SizedBox(width: 6),
+              milestoneTile(milestone),
+            ],
+          ],
+        ),
+        const Gap(6),
+        Row(
+          children: [
+            for (final milestone in const [75, 100]) ...[
+              if (milestone != 75) const SizedBox(width: 6),
+              milestoneTile(milestone),
             ],
           ],
         ),

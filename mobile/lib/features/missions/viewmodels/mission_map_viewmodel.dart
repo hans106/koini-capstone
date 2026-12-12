@@ -7,6 +7,8 @@ class MissionMapViewModel extends StoreViewModel {
   final KoiniStore _store;
 
   List<Mission> get catalog => _store.catalogMissions;
+  bool get completedQuickQuizToday => _store.completedQuickQuizToday;
+  int get quickQuizScoreToday => _store.quickQuizScoreToday;
   int get completed =>
       catalog.where((mission) => _store.scores.containsKey(mission.id)).length;
   int get _nextIndex =>

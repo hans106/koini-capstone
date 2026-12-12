@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:koini/app/app_router.dart';
 import 'package:koini/app/child_shell.dart';
+import 'package:koini/core/theme/koini_theme.dart';
 import 'package:koini/core/widgets/koini_ui.dart';
 import 'package:koini/features/missions/viewmodels/mission_map_viewmodel.dart';
 import 'package:koini/features/missions/widgets/mission_trail.dart';
@@ -40,6 +41,28 @@ class _MissionMapViewState extends ConsumerState<MissionMapView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        KRow(
+          model.completedQuickQuizToday
+              ? 'Kuis Kilat Selesai ✓'
+              : 'Kuis Kilat Hari Ini',
+          model.completedQuickQuizToday
+              ? 'Skor hari ini ${model.quickQuizScoreToday}/3 · Besok muncul 3 soal baru!'
+              : '3 soal acak harian · hingga +6★ & jaga streak.',
+          color: model.completedQuickQuizToday ? KColors.mint : KColors.gold,
+          bright: !model.completedQuickQuizToday,
+          icon: Icon(
+            model.completedQuickQuizToday
+                ? Icons.verified_outlined
+                : Icons.bolt_rounded,
+            color: model.completedQuickQuizToday ? KColors.mint : KColors.gold,
+          ),
+          onTap: () => openPage(
+            context,
+            KRoute.quiz,
+            pathParameters: {'id': kQuickQuizMissionId},
+          ),
+        ),
+        const Gap(10),
         heading('Jalur petualangan', size: 19),
         const Gap(6),
         SizedBox(

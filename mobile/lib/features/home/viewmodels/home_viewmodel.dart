@@ -2,6 +2,7 @@ import 'package:koini/core/viewmodels/view_model.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/models/mission.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/smart_plan.dart';
 
 class HomeViewModel extends StoreViewModel {
   HomeViewModel(this._store) : super(_store);
@@ -18,7 +19,15 @@ class HomeViewModel extends StoreViewModel {
   bool get allowanceSkipped => _store.allowanceSkippedThisPeriod;
   bool get canClaimNoSpendToday => _store.canClaimNoSpendToday;
   bool get claimedNoSpendToday => _store.claimedNoSpendToday;
+  bool get allMissionsCompleted => _store.allMissionsCompleted;
+  bool get completedQuickQuizToday => _store.completedQuickQuizToday;
+  int get quickQuizScoreToday => _store.quickQuizScoreToday;
   int get pendingLeftoverJajan => _store.pendingLeftoverJajan;
+  int estimatedWeeks(Dream dream) => SmartPlan(
+    target: dream.target,
+    saved: savedFor(dream),
+    weekly: dream.weekly,
+  ).weeks;
   bool get tutorialDone => _store.tutorialDone;
   int balance(Jar jar) => _store.balance(jar);
   int savedFor(Dream dream) => _store.savedFor(dream);

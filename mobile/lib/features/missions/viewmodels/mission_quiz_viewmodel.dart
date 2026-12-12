@@ -46,7 +46,11 @@ class MissionQuizViewModel extends ViewModel {
     }
 
     final before = _store.stars;
-    final saved = await submit(() => _store.completeMission(mission.id, score));
+    final saved = await submit(
+      () => mission.id == kQuickQuizMissionId
+          ? _store.completeQuickQuiz(score)
+          : _store.completeMission(mission.id, score),
+    );
     return (
       score: score,
       awarded: saved ? _store.stars - before : 0,

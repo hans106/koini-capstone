@@ -14,6 +14,8 @@ import 'koini_storage.dart';
 import 'supabase_config.dart';
 import 'supabase_koini_repository.dart';
 
+const kQuickQuizMissionId = 'kuis_kilat';
+
 class KoiniStore extends ChangeNotifier {
   KoiniStore(this.storage, {DateTime Function()? clock, this.remote})
     : _clock = clock ?? DateTime.now;
@@ -65,9 +67,33 @@ class KoiniStore extends ChangeNotifier {
   Map<String, int> get scores => Map.unmodifiable(_data.missionScores);
   int get missionStars =>
       scores.values.fold(0, (sum, score) => sum + 3 * score);
-  int get habitStars => _data.noSpendDays.length * 2;
+  int get habitStars =>
+      _data.noSpendDays.length * 2 +
+      _data.quickQuizDays.values.fold(0, (sum, c) => sum + c * 2);
   int get stars => missionStars + habitStars;
   SaverLevel get saverLevel => saverLevelFor(stars);
+  bool get allMissionsCompleted =>
+      catalogMissions.every((m) => _data.missionScores.containsKey(m.id));
+  bool get completedQuickQuizToday =>
+      _data.quickQuizDays.containsKey(isoDate(now));
+  int get quickQuizScoreToday => _data.quickQuizDays[isoDate(now)] ?? 0;
+
+  Mission get dailyQuickQuizMission {
+    final pool = [for (final m in catalogMissions) ...m.questions];
+    final seed = now.year * 10000 + now.month * 100 + now.day;
+    final rng = Random(seed);
+    for (var i = pool.length - 1; i > 0; i--) {
+      final j = rng.nextInt(i + 1);
+      final tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    return Mission(
+      kQuickQuizMissionId,
+      'Kuis Kilat Hari Ini',
+      pool.take(3).toList(),
+    );
+  }
   int get streak {
     var date = dayStart(now);
     if (!_data.studyDays.contains(_dayKey(date))) {
@@ -968,6 +994,22 @@ class KoiniStore extends ChangeNotifier {
         return 'Status tidak jajan hari ini sudah tercatat.';
       }
       next.noSpendDays.add(todayKey);
+      _study(next);
+      return null;
+    });
+    if (error != null) return error;
+    await _syncBadgesToRemote();
+    return null;
+  }
+
+  Future<String?> completeQuickQuiz(int correct) async {
+    if (correct < 0 || correct > 3) return 'Skor kuis kilat tidak valid.';
+    final error = await _change((next) {
+      final todayKey = isoDate(now);
+      next.quickQuizDays[todayKey] = max(
+        next.quickQuizDays[todayKey] ?? 0,
+        correct,
+      );
       _study(next);
       return null;
     });

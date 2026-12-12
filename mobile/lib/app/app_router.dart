@@ -310,9 +310,11 @@ Widget _screen(
   final jar = Jar.values
       .where((item) => item.name == params['jar'])
       .firstOrNull;
-  final mission = store.catalogMissions
-      .where((item) => item.id == params['id'])
-      .firstOrNull;
+  final mission = params['id'] == kQuickQuizMissionId
+      ? store.dailyQuickQuizMission
+      : store.catalogMissions
+            .where((item) => item.id == params['id'])
+            .firstOrNull;
   final transaction = extra is TransactionArgs ? extra : null;
   final prefill = extra is TransactionPrefill ? extra : null;
   return switch (route) {

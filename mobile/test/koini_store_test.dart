@@ -704,4 +704,54 @@ void main() {
       expect(reloaded.hasPendingBadgeCelebration, isFalse);
     },
   );
+
+  test(
+    'dailyQuickQuizMission picks 3 deterministic questions per date and completeQuickQuiz awards stars and streak',
+    () async {
+      final first = store.dailyQuickQuizMission;
+      final sameDay = store.dailyQuickQuizMission;
+      expect(first.id, kQuickQuizMissionId);
+      expect(first.questions, hasLength(3));
+      expect(
+        first.questions.map((q) => q.story).toList(),
+        sameDay.questions.map((q) => q.story).toList(),
+      );
+
+      expect(store.completedQuickQuizToday, isFalse);
+      expect(await store.completeQuickQuiz(3), isNull);
+      expect(store.completedQuickQuizToday, isTrue);
+      expect(store.quickQuizScoreToday, 3);
+      expect(store.stars, 6);
+      expect(store.streak, 1);
+
+      // Replaying with lower score does not reduce earned stars.
+      expect(await store.completeQuickQuiz(1), isNull);
+      expect(store.quickQuizScoreToday, 3);
+      expect(store.stars, 6);
+
+      final reloaded = KoiniStore(storage, clock: () => now);
+      await reloaded.load();
+      expect(reloaded.completedQuickQuizToday, isTrue);
+      expect(reloaded.stars, 6);
+
+      now = DateTime(2026, 11, 15);
+      expect(store.completedQuickQuizToday, isFalse);
+      final nextDay = store.dailyQuickQuizMission;
+      expect(
+        nextDay.questions.map((q) => q.story).toList(),
+        isNot(first.questions.map((q) => q.story).toList()),
+      );
+    },
+  );
+
+  test(
+    'allMissionsCompleted becomes true when all catalog missions are completed',
+    () async {
+      expect(store.allMissionsCompleted, isFalse);
+      for (final mission in store.catalogMissions) {
+        await store.completeMission(mission.id, 5);
+      }
+      expect(store.allMissionsCompleted, isTrue);
+    },
+  );
 }

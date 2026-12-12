@@ -246,12 +246,19 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 ],
               ),
               Constellation(dream == null ? 0 : model.progress(dream)),
-              if (dream != null)
+              if (dream != null) ...[
                 heading(
                   '${(model.progress(dream) * 100).round()}% tercapai · Kurang ${rupiah(model.remaining(dream))}',
                   size: 15,
-                )
-              else
+                ),
+                if (model.remaining(dream) > 0) ...[
+                  const Gap(3),
+                  caption(
+                    'Perkiraan ~${model.estimatedWeeks(dream)} minggu lagi (${rupiah(dream.weekly)}/mgg)',
+                    color: KColors.mint,
+                  ),
+                ],
+              ] else
                 const Pill('Buat impian', selected: true),
             ],
           ),
@@ -368,28 +375,82 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ),
         ],
         const Gap(11),
-        KCard(
-          onTap: () =>
-              openPage(context, KRoute.quiz, pathParameters: {'id': next.id}),
-          child: Row(
-            children: [
-              const Mascot(coin: false, size: 40),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    caption('Misi hari ini', color: KColors.gold),
-                    heading(next.name, size: 18),
-                    caption('Hingga 15 bintang belajar'),
-                  ],
+        if (!model.allMissionsCompleted)
+          KCard(
+            onTap: () =>
+                openPage(context, KRoute.quiz, pathParameters: {'id': next.id}),
+            child: Row(
+              children: [
+                const Mascot(coin: false, size: 40),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      caption('Misi hari ini', color: KColors.gold),
+                      heading(next.name, size: 18),
+                      caption('Hingga 15 bintang belajar'),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Pill('Main', selected: true),
-            ],
+                const SizedBox(width: 8),
+                const Pill('Main', selected: true),
+              ],
+            ),
+          )
+        else
+          KCard(
+            bright: !model.completedQuickQuizToday,
+            border: model.completedQuickQuizToday ? KColors.mint : KColors.gold,
+            onTap: () => openPage(
+              context,
+              KRoute.quiz,
+              pathParameters: {'id': kQuickQuizMissionId},
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  model.completedQuickQuizToday
+                      ? Icons.verified_outlined
+                      : Icons.bolt_rounded,
+                  color: model.completedQuickQuizToday
+                      ? KColors.mint
+                      : KColors.gold,
+                  size: 32,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      caption(
+                        'Kuis Kilat Hari Ini',
+                        color: model.completedQuickQuizToday
+                            ? KColors.mint
+                            : KColors.gold,
+                      ),
+                      heading(
+                        model.completedQuickQuizToday
+                            ? 'Kuis Kilat Selesai ✓'
+                            : '3 Soal Acak Harian',
+                        size: 18,
+                      ),
+                      caption(
+                        model.completedQuickQuizToday
+                            ? 'Skor ${model.quickQuizScoreToday}/3 · Besok muncul 3 soal baru!'
+                            : 'Hingga +6★ & jaga streak hari ini',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Pill(
+                  model.completedQuickQuizToday ? 'Ulang' : 'Main',
+                  selected: !model.completedQuickQuizToday,
+                ),
+              ],
+            ),
           ),
-        ),
         const Gap(9),
         KCard(
           child: Row(
