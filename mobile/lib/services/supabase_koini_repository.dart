@@ -140,7 +140,7 @@ abstract interface class KoiniRemoteRepository {
 
   Future<void> markTutorialDone({required int anakId});
 
-  Future<void> activatePlan({required Plan plan});
+  Future<void> activatePlan({required Plan plan, bool isSimulation = true});
 
   Future<int?> insertChallenge({
     required int anakId,
@@ -779,7 +779,10 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   }
 
   @override
-  Future<void> activatePlan({required Plan plan}) async {
+  Future<void> activatePlan({
+    required Plan plan,
+    bool isSimulation = true,
+  }) async {
     final uid = _uid;
     if (uid == null) return;
     final now = DateTime.now();
@@ -808,7 +811,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       'mulai': isoDate(now),
       'berakhir': end,
       'status': 'aktif',
-      'is_simulasi': true,
+      'is_simulasi': isSimulation,
     });
   }
 
@@ -950,7 +953,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       final details = error.details;
       final message = details is Map && details['error'] is String
           ? details['error'] as String
-          : 'Layanan Midtrans Sandbox belum siap. Periksa koneksi atau gunakan simulasi instan.';
+          : 'Layanan Midtrans Sandbox belum siap. Periksa koneksi internet lalu coba lagi.';
       throw FormatException(message);
     }
   }

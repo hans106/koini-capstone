@@ -1455,7 +1455,11 @@ class KoiniStore extends ChangeNotifier {
 
   /// PIN hanya dicek bila diberikan. Layar paket hanya terbuka setelah PIN
   /// area orang tua diverifikasi, jadi tidak perlu meminta PIN lagi.
-  Future<String?> activatePlan(Plan plan, [String? pin]) async {
+  Future<String?> activatePlan(
+    Plan plan, [
+    String? pin,
+    bool isSimulation = true,
+  ]) async {
     final error = await _change((next) {
       if (pin != null) {
         final pinError = checkPin(pin);
@@ -1468,7 +1472,7 @@ class KoiniStore extends ChangeNotifier {
     final repo = remote;
     if (repo != null && repo.isSignedIn) {
       try {
-        await repo.activatePlan(plan: plan);
+        await repo.activatePlan(plan: plan, isSimulation: isSimulation);
       } catch (e) {
         debugPrint('Koini plan remote sync: $e');
       }

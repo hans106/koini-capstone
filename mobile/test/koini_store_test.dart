@@ -629,4 +629,15 @@ void main() {
       expect(parseRupiahInput('100.000'), 100000);
     },
   );
+
+  test(
+    'activatePlan supports non-simulation Midtrans activation and legacy PIN',
+    () async {
+      expect(await store.activatePlan(Plan.monthly, null, false), isNull);
+      expect(store.plan, Plan.monthly);
+      expect(store.hasPlus, isTrue);
+      expect(await store.activatePlan(Plan.yearly, '123456'), isNull);
+      expect(store.hasYearly, isTrue);
+    },
+  );
 }

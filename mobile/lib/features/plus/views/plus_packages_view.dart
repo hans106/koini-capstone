@@ -81,7 +81,10 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
           plan == Plan.free
               ? 'Beralih kembali ke paket Gratis? Fitur dasar Koini tetap aktif selamanya.'
               : canUseMidtrans
-              ? '${plan.label} · ${plan.price}\n\nBayar menggunakan Midtrans Sandbox (uang uji coba) atau aktifkan simulasi instan.'
+              ? '${plan.label} · ${plan.price}\n\n'
+                    '1. Halaman pembayaran Midtrans Sandbox akan terbuka.\n'
+                    '2. Pilih metode (GoPay / QRIS / Transfer VA) lalu selesaikan pembayaran uji coba (tidak memotong uang asli).\n'
+                    '3. Kembali ke Koini — status pembayaran dicek otomatis.'
               : '${plan.label} · ${plan.price}\n\nAktivasi ini adalah simulasi. Tidak ada pembayaran.',
         ),
         actions: [
@@ -89,16 +92,12 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
             onPressed: () => Navigator.pop(dialog),
             child: const Text('Batal'),
           ),
-          if (canUseMidtrans) ...[
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, 'demo'),
-              child: const Text('Simulasi instan'),
-            ),
+          if (canUseMidtrans)
             FilledButton(
               onPressed: () => Navigator.pop(dialog, 'midtrans'),
               child: const Text('Bayar Midtrans'),
-            ),
-          ] else
+            )
+          else
             FilledButton(
               onPressed: () => Navigator.pop(dialog, 'demo'),
               child: Text(
@@ -124,8 +123,8 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
     if (mounted) model.endConfirmation();
   }
 
-  Future<void> _finishActivation(Plan plan) async {
-    final saved = await model.activate(plan);
+  Future<void> _finishActivation(Plan plan, {bool isSimulation = true}) async {
+    final saved = await model.activate(plan, isSimulation: isSimulation);
     if (!mounted) return;
     if (!saved) {
       note(context, model.error ?? 'Paket belum bisa diaktifkan.');
@@ -196,6 +195,14 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
       }
     }
 
+    Future<void> openSimulator() async {
+      await launchUrl(
+        Uri.parse('https://simulator.sandbox.midtrans.com/'),
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
+    }
+
     var statusText = popupBlocked
         ? 'Tab pembayaran diblokir browser. Ketuk "Buka lagi" untuk membuka halaman Midtrans Sandbox, lalu tekan "Cek status".'
         : 'Setelah bayar di Midtrans Sandbox, kembali ke Koini — status dicek otomatis atau tekan "Cek status".';
@@ -247,19 +254,33 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
 
           return AlertDialog(
             title: heading('Pembayaran Midtrans'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${session.plan.label} · ${rupiah(session.amount)}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const Gap(4),
-                caption('Order ID: ${session.orderId}'),
-                const Gap(10),
-                Text(statusText),
-              ],
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${session.plan.label} · ${rupiah(session.amount)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const Gap(4),
+                  caption('Order ID: ${session.orderId}'),
+                  const Gap(10),
+                  Text(statusText),
+                  const Gap(10),
+                  caption(
+                    'Pilih VA / QRIS? Selesaikan di Simulator Sandbox Midtrans, lalu tekan Cek status.',
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: checking ? null : openSimulator,
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: const Text('Buka Simulator Midtrans'),
+                    ),
+                  ),
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -287,7 +308,7 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
     _onResumeCheck = null;
     if (paid == true && mounted) {
       setState(() => _lastSession = null);
-      await _finishActivation(session.plan);
+      await _finishActivation(session.plan, isSimulation: false);
     }
   }
 
