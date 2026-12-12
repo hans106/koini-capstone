@@ -45,4 +45,32 @@ void main() {
       expect(home.balance(Jar.berbagi), 10000);
     },
   );
+
+  test(
+    'save TransactionViewModel defaults to activeDream with Uang tunai baru and supports quick amounts',
+    () async {
+      final storage = MemoryStorage();
+      final store = KoiniStore(storage, clock: () => DateTime(2026, 11, 14));
+      await createProfile(store);
+      await store.addDream('Sepeda', 1, 100000, 20000);
+      final dream = store.dreams.single;
+
+      final tx = TransactionViewModel(store, kind: EntryKind.spend);
+      addTearDown(() {
+        tx.dispose();
+        store.dispose();
+      });
+
+      tx.chooseKind(EntryKind.save);
+      expect(tx.dream?.id, dream.id);
+      expect(tx.savingSource, isNull);
+      tx.addQuickAmount(5000);
+      tx.addQuickAmount(10000);
+      expect(tx.amount, 15000);
+
+      expect(await tx.save('Nabung'), isTrue);
+      expect(store.balance(Jar.tabung), 15000);
+      expect(store.savedFor(dream), 15000);
+    },
+  );
 }

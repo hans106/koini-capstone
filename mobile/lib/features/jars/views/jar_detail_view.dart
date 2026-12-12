@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:koini/features/jars/viewmodels/jar_detail_viewmodel.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<JarDetailViewModel, JarDetailView>(
@@ -60,6 +63,35 @@ class _JarDetailViewState extends ConsumerState<JarDetailView> {
           ),
         ),
         const Gap(),
+        if (jar == Jar.tabung &&
+            model.availableSavings > 0 &&
+            model.activeDream != null &&
+            model.activeDreamRemaining > 0) ...[
+          KRow(
+            'Masukkan ke ${model.activeDream!.name}',
+            'Alokasikan ${rupiah(min(model.availableSavings, model.activeDreamRemaining))} tabungan belum dibagi ke impian utama.',
+            color: KColors.gold,
+            bright: true,
+            icon: const Icon(Icons.savings_outlined, color: KColors.gold),
+            onTap: () async {
+              if (model.busy) return;
+              final dream = model.activeDream!;
+              final ok = await model.allocateAvailableToActiveDream();
+              if (!context.mounted) return;
+              if (ok) {
+                if (model.activeDreamRemaining == 0) {
+                  SfxService.celebrate();
+                } else {
+                  SfxService.coin();
+                }
+                note(context, 'Tabungan dimasukkan ke ${dream.name}!');
+              } else {
+                note(context, model.error ?? 'Belum bisa mengalokasikan tabungan.');
+              }
+            },
+          ),
+          const Gap(8),
+        ],
         KRow(
           'Tambah uang masuk',
           'Catat tunai baru ke toples ini.',

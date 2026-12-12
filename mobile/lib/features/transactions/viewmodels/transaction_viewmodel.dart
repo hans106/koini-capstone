@@ -9,21 +9,30 @@ class TransactionViewModel extends StoreViewModel {
   TransactionViewModel(
     this._store, {
     required this._kind,
-    this._dream,
+    Dream? dream,
     Jar? destination,
     Jar? source,
-  }) : _sourceJar = source ?? Jar.jajan,
+  }) : _dream =
+           dream ??
+           (_kind == EntryKind.save ? _pickActiveDream(_store) : null),
+       _sourceJar = source ?? Jar.jajan,
        _destination =
            destination ??
            ((source ?? Jar.jajan) == Jar.tabung ? Jar.jajan : Jar.tabung),
        super(_store);
+
+  static Dream? _pickActiveDream(KoiniStore store) {
+    final active = store.activeDream;
+    if (active == null || store.remaining(active) <= 0) return null;
+    return active;
+  }
 
   final KoiniStore _store;
   EntryKind _kind;
   Dream? _dream;
   Jar _destination;
   Jar _sourceJar;
-  Jar? _savingSource = Jar.tabung;
+  Jar? _savingSource;
   String _digits = '';
   String _category = categories.first;
 
@@ -39,6 +48,9 @@ class TransactionViewModel extends StoreViewModel {
   int get savedForDream => dream == null ? 0 : _store.savedFor(dream!);
   int get spendingThisWeek =>
       _store.amountFor(EntryKind.spend, _store.currentPeriodEntries);
+  int get dailyLimit => _store.dailyLimit;
+  int get remainingDailyLimit => _store.remainingDailyLimit;
+  int get remainingForDream => dream == null ? 0 : _store.remaining(dream!);
   bool get hasPlus => _store.hasPlus;
   int get availableSavings => _store.availableSavings;
   int balance(Jar jar) => _store.balance(jar);
@@ -47,6 +59,10 @@ class TransactionViewModel extends StoreViewModel {
 
   void chooseKind(EntryKind value) {
     _kind = value;
+    if (value == EntryKind.save && _dream == null) {
+      _dream = _pickActiveDream(_store);
+      _savingSource = null;
+    }
     changed();
   }
 
@@ -84,6 +100,13 @@ class TransactionViewModel extends StoreViewModel {
   void enterDigit(String value) {
     if (busy) return;
     _digits = keypadValue(_digits, value, 9, stripLeadingZeros: true);
+    changed();
+  }
+
+  void addQuickAmount(int delta) {
+    if (busy || delta <= 0) return;
+    final next = (amount + delta).clamp(0, rupiahLimit);
+    _digits = next == 0 ? '' : '$next';
     changed();
   }
 

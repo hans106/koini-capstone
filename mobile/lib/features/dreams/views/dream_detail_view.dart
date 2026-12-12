@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 final _viewModelProvider = ChangeNotifierProvider.autoDispose
     .family<DreamsViewModel, DreamDetailView>(
@@ -108,6 +111,32 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
           '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)}',
           align: TextAlign.center,
         ),
+        if (remaining > 0 && model.availableSavings > 0) ...[
+          const Gap(12),
+          KRow(
+            'Masukkan tabungan ke ${dream.name}',
+            'Ada ${rupiah(model.availableSavings)} di Tabung belum dialokasikan. '
+                'Ketuk untuk masukkan ${rupiah(min(model.availableSavings, remaining))}.',
+            color: KColors.gold,
+            bright: true,
+            icon: const Icon(Icons.savings_outlined, color: KColors.gold),
+            onTap: () async {
+              if (model.busy) return;
+              final ok = await model.allocateAvailable(dream);
+              if (!context.mounted) return;
+              if (ok) {
+                if (model.remaining(dream) == 0) {
+                  SfxService.celebrate();
+                } else {
+                  SfxService.coin();
+                }
+                note(context, 'Tabungan dimasukkan ke ${dream.name}!');
+              } else {
+                note(context, model.error ?? 'Belum bisa memasukkan tabungan.');
+              }
+            },
+          ),
+        ],
         const Gap(15),
         heading('Jejak langkahmu', size: 18),
         const Gap(6),

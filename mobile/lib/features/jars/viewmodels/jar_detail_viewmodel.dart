@@ -15,6 +15,16 @@ class JarDetailViewModel extends StoreViewModel {
   Jar get transferDestination => jar == Jar.jajan ? Jar.tabung : Jar.jajan;
   int get balance => _store.balance(jar);
   int get availableSavings => _store.availableSavings;
+  Dream? get activeDream => _store.activeDream;
+  int get activeDreamRemaining =>
+      activeDream == null ? 0 : _store.remaining(activeDream!);
+
+  Future<bool> allocateAvailableToActiveDream() async {
+    final dream = activeDream;
+    if (dream == null) return false;
+    return submit(() => _store.allocateAvailableSavingsToDream(dream));
+  }
+
   Iterable<MoneyEntry> get entries => _store.entries.where(
     (entry) =>
         entry.changes.containsKey(jar) ||

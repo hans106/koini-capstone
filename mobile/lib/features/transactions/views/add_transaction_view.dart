@@ -204,6 +204,18 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
           ),
         ),
         const Gap(8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final step in const [5000, 10000, 20000, 50000])
+              Pill(
+                '+${step ~/ 1000}rb',
+                onTap: form.busy ? null : () => form.addQuickAmount(step),
+              ),
+          ],
+        ),
+        const Gap(8),
         KField('Catatan (opsional)', memo, hint: kind.label),
         const Gap(14),
         Keypad(onDigit: form.enterDigit),
@@ -213,7 +225,9 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
             border: KColors.peach,
             child: caption(
               'Jajan terpakai ${rupiah(spending)} ${widget.store.allowancePeriod.currentLabel}.\n'
-              'Sisa toples Jajan ${rupiah(form.balance(Jar.jajan))}.'
+              'Sisa toples Jajan ${rupiah(form.balance(Jar.jajan))} · '
+              'Sisa batas hari ini ${rupiah(form.remainingDailyLimit)} '
+              '(maks ${rupiah(form.dailyLimit)}/hari).'
               '${!widget.store.receivedThisPeriod && form.balance(Jar.jajan) == 0 ? '\nKetuk "Terima uang saku" di Beranda dulu supaya toples terisi.' : ''}',
               color: KColors.peach,
             ),
@@ -256,12 +270,6 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              if (widget.dream == null)
-                Pill(
-                  'Toples Tabung',
-                  selected: dream == null,
-                  onTap: () => form.chooseDream(null),
-                ),
               for (final item
                   in widget.dream == null ? form.activeDreams : [widget.dream!])
                 Pill(
@@ -269,9 +277,20 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
                   selected: dream?.id == item.id,
                   onTap: () => form.chooseDream(item),
                 ),
+              if (widget.dream == null)
+                Pill(
+                  'Toples Tabung',
+                  selected: dream == null,
+                  onTap: () => form.chooseDream(null),
+                ),
             ],
           ),
           if (dream != null) ...[
+            const Gap(6),
+            caption(
+              'Sisa target ${dream!.name}: ${rupiah(form.remainingForDream)}',
+              color: KColors.gold,
+            ),
             const Gap(8),
             caption('Sumber tabungan'),
             const Gap(5),
@@ -284,7 +303,13 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
                   selected: form.savingSource == null,
                   onTap: () => form.chooseSavingSource(null),
                 ),
-                for (final jar in Jar.values)
+                if (form.availableSavings > 0)
+                  Pill(
+                    'Tabung (${rupiah(form.availableSavings)})',
+                    selected: form.savingSource == Jar.tabung,
+                    onTap: () => form.chooseSavingSource(Jar.tabung),
+                  ),
+                for (final jar in const [Jar.jajan, Jar.berbagi])
                   Pill(
                     jar.label,
                     selected: form.savingSource == jar,
@@ -293,9 +318,14 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
               ],
             ),
             const Gap(5),
-            caption(
-              'Tabung yang belum dibagi ${rupiah(form.availableSavings)}.',
-            ),
+            caption(switch (form.savingSource) {
+              null =>
+                'Menambah saldo Tabung sekaligus menaikkan progres ${dream!.name}.',
+              Jar.tabung =>
+                'Mengalokasikan tabungan yang belum dibagi (${rupiah(form.availableSavings)}) ke ${dream!.name}.',
+              final jar =>
+                'Memindahkan uang dari toples ${jar.label} ke ${dream!.name}.',
+            }),
           ],
         ],
       ],

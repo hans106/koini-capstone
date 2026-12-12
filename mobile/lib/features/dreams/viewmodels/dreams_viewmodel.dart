@@ -15,6 +15,9 @@ class DreamsViewModel extends StoreViewModel {
   int savedFor(Dream dream) => _store.savedFor(dream);
   int remaining(Dream dream) => _store.remaining(dream);
   double progress(Dream dream) => _store.progress(dream);
+  int get availableSavings => _store.availableSavings;
+  Future<bool> allocateAvailable(Dream dream) =>
+      submit(() => _store.allocateAvailableSavingsToDream(dream));
   SmartPlan simulation(Dream dream) => SmartPlan(
     target: dream.target,
     saved: savedFor(dream),

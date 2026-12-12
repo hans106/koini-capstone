@@ -122,6 +122,7 @@ class KoiniStore extends ChangeNotifier {
             dayStart(entry.date) == dayStart(now),
       )
       .fold(0, (sum, entry) => sum + entry.amount);
+  int get remainingDailyLimit => max(0, dailyLimit - spentToday);
   int amountFor(EntryKind kind, Iterable<MoneyEntry> period) => period
       .where((entry) => entry.kind == kind)
       .fold(0, (sum, entry) => sum + entry.amount);
@@ -202,6 +203,10 @@ class KoiniStore extends ChangeNotifier {
           ..plan = snapshot.plan ?? next.plan;
         if (snapshot.split != null) {
           next.split = Map.of(snapshot.split!);
+          if (switchedAccount || !_data.hasProfile) {
+            final jajanPortion = snapshot.split![Jar.jajan] ?? 10000;
+            next.dailyLimit = max(10000, jajanPortion).clamp(1, rupiahLimit);
+          }
         }
         if (switchedAccount ||
             snapshot.dreams.isNotEmpty ||
@@ -411,15 +416,41 @@ class KoiniStore extends ChangeNotifier {
       note: 'Uang saku ${allowancePeriod.label.toLowerCase()}',
       changes: Map.unmodifiable(split),
     );
+    MoneyEntry? allocationEntry;
+    Dream? allocatedDream;
     final error = await _change((next) {
       if (receivedThisPeriod) {
         return 'Uang saku ${allowancePeriod.currentLabel} sudah tercatat.';
       }
+      final primary = activeDream;
+      final tabungPortion = split[Jar.tabung] ?? 0;
       next.entries.add(entry);
+      if (primary != null && tabungPortion > 0) {
+        final rem = remaining(primary);
+        final forDream = rem > 0 ? min(tabungPortion, rem) : 0;
+        if (forDream > 0) {
+          allocationEntry = MoneyEntry(
+            kind: EntryKind.save,
+            date: now,
+            amount: forDream,
+            note: 'Tabungan uang saku ke ${primary.name}',
+            changes: const {},
+            dreamId: primary.id,
+          );
+          next.entries.add(allocationEntry!);
+          allocatedDream = primary;
+        }
+      }
       return null;
     });
     if (error != null) return error;
     await _syncEntryToRemote(entry);
+    if (allocationEntry != null) {
+      await _syncEntryToRemote(allocationEntry!);
+    }
+    if (allocatedDream != null && remaining(allocatedDream!) == 0) {
+      await _markDreamAchievedRemote(allocatedDream!);
+    }
     await _syncBadgesToRemote();
     return null;
   }
@@ -519,6 +550,20 @@ class KoiniStore extends ChangeNotifier {
     }
     await _syncBadgesToRemote();
     return null;
+  }
+
+  Future<String?> allocateAvailableSavingsToDream(Dream dream) async {
+    final toAllocate = min(availableSavings, remaining(dream));
+    if (toAllocate <= 0) {
+      return 'Tidak ada tabungan yang perlu dialokasikan.';
+    }
+    return record(
+      kind: EntryKind.save,
+      amount: toAllocate,
+      note: 'Alokasi tabungan ke ${dream.name}',
+      source: Jar.tabung,
+      dream: dream,
+    );
   }
 
   Future<String?> recordGift(

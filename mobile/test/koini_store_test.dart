@@ -422,4 +422,35 @@ void main() {
     digits = keypadValue(digits, '000', 9, stripLeadingZeros: true);
     expect(digits, '5000');
   });
+
+  test(
+    'receiveAllowance auto-allocates Tabung to active dream and caps overflow',
+    () async {
+      await store.addDream('Tas Sekolah', 2, 25000, 10000);
+      final dream = store.dreams.single;
+      expect(await store.receiveAllowance(), isNull);
+      expect(store.balance(Jar.tabung), 40000);
+      expect(store.total, 100000);
+      expect(store.savedFor(dream), 25000);
+      expect(store.remaining(dream), 0);
+      expect(store.availableSavings, 15000);
+
+      await store.addDream('Buku Cerita', 0, 50000, 10000);
+      final second = store.dreams.last;
+      expect(await store.allocateAvailableSavingsToDream(second), isNull);
+      expect(store.savedFor(second), 15000);
+      expect(store.availableSavings, 0);
+      expect(store.total, 100000);
+    },
+  );
+
+  test('remainingDailyLimit updates accurately after spending', () async {
+    await store.receiveAllowance();
+    expect(store.remainingDailyLimit, 10000);
+    expect(
+      await store.record(kind: EntryKind.spend, amount: 4000, note: 'Es'),
+      isNull,
+    );
+    expect(store.remainingDailyLimit, 6000);
+  });
 }
