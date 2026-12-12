@@ -12,6 +12,7 @@ class TransactionViewModel extends StoreViewModel {
     Dream? dream,
     Jar? destination,
     Jar? source,
+    int? initialAmount,
   }) : _dream =
            dream ??
            (_kind == EntryKind.save ? _pickActiveDream(_store) : null),
@@ -19,6 +20,9 @@ class TransactionViewModel extends StoreViewModel {
        _destination =
            destination ??
            ((source ?? Jar.jajan) == Jar.tabung ? Jar.jajan : Jar.tabung),
+       _digits = initialAmount != null && initialAmount > 0
+           ? '${initialAmount.clamp(0, rupiahLimit)}'
+           : '',
        super(_store);
 
   static Dream? _pickActiveDream(KoiniStore store) {

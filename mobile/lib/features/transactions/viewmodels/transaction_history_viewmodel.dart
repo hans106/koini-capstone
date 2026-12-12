@@ -22,6 +22,9 @@ class TransactionHistoryViewModel extends StoreViewModel {
 
   String labelFor(DateTime date) =>
       date == dayStart(_store.now) ? 'Hari ini' : dateLabel(date);
+
+  Future<bool> deleteEntry(MoneyEntry entry) =>
+      submit(() => _store.deleteEntry(entry));
 }
 
 class StructuredHistoryViewModel extends TransactionHistoryViewModel {

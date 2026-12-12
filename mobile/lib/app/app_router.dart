@@ -92,6 +92,25 @@ typedef TransactionArgs = ({
   Jar? source,
   Jar? destination,
 });
+
+class TransactionPrefill {
+  const TransactionPrefill({
+    required this.kind,
+    this.dream,
+    this.source,
+    this.destination,
+    this.initialAmount,
+    this.initialNote,
+  });
+
+  final EntryKind kind;
+  final Dream? dream;
+  final Jar? source;
+  final Jar? destination;
+  final int? initialAmount;
+  final String? initialNote;
+}
+
 typedef PlusPinArgs = ({Plan plan, Future<String?> Function(String) verify});
 typedef SmartPlanResultArgs = ({Dream? dream, SmartPlan plan});
 
@@ -150,7 +169,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final requestsParent =
           path == KRoute.parentDashboard.path ||
           path.startsWith('${KRoute.parentDashboard.path}/') ||
-          (extra is TransactionArgs && extra.kind == EntryKind.bonus);
+          (extra is TransactionArgs && extra.kind == EntryKind.bonus) ||
+          (extra is TransactionPrefill && extra.kind == EntryKind.bonus);
       if (requestsParent && !parent.unlocked) return _childHome;
       if (path == KRoute.parentPin.path &&
           extra != _parentPinRequest &&
@@ -294,6 +314,7 @@ Widget _screen(
       .where((item) => item.id == params['id'])
       .firstOrNull;
   final transaction = extra is TransactionArgs ? extra : null;
+  final prefill = extra is TransactionPrefill ? extra : null;
   return switch (route) {
     KRoute.login => const LoginView(),
     KRoute.signUp => const SignUpView(),
@@ -310,10 +331,12 @@ Widget _screen(
     ),
     KRoute.transaction => AddTransactionView(
       store: store,
-      kind: transaction?.kind ?? EntryKind.spend,
-      dream: transaction?.dream,
-      source: transaction?.source,
-      destination: transaction?.destination,
+      kind: prefill?.kind ?? transaction?.kind ?? EntryKind.spend,
+      dream: prefill?.dream ?? transaction?.dream,
+      source: prefill?.source ?? transaction?.source,
+      destination: prefill?.destination ?? transaction?.destination,
+      initialAmount: prefill?.initialAmount,
+      initialNote: prefill?.initialNote,
     ),
     KRoute.structuredHistory => StructuredHistoryView(
       store: store,

@@ -81,8 +81,12 @@ class _DreamListViewState extends ConsumerState<DreamListView> {
                         const SizedBox(width: 7),
                         Expanded(
                           child: caption(
-                            model.remaining(dream) == 0
+                            model.isPurchased(dream)
+                                ? 'Sudah dibeli'
+                                : model.remaining(dream) == 0
                                 ? 'Impian tercapai'
+                                : dream.id == model.featured?.id
+                                ? 'Impian utama · Terus menabung'
                                 : 'Terus menabung',
                             align: TextAlign.end,
                           ),

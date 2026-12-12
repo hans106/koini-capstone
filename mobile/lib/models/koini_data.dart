@@ -43,7 +43,8 @@ enum EntryKind {
   challengeReward('Hadiah tantangan'),
   bonus('Bonus'),
   gift('Uang hadiah'),
-  giftReturn('Pengembalian titipan');
+  giftReturn('Pengembalian titipan'),
+  dreamPurchase('Beli impian');
 
   const EntryKind(this.label);
   final String label;
@@ -317,6 +318,7 @@ class MoneyEntry {
     this.changes = const {},
     this.dreamId,
     this.category,
+    this.remoteIds = const [],
   });
 
   final EntryKind kind;
@@ -326,6 +328,18 @@ class MoneyEntry {
   final Map<Jar, int> changes;
   final String? dreamId;
   final String? category;
+  final List<int> remoteIds;
+
+  MoneyEntry withRemoteIds(List<int> ids) => MoneyEntry(
+    kind: kind,
+    date: date,
+    amount: amount,
+    note: note,
+    changes: changes,
+    dreamId: dreamId,
+    category: category,
+    remoteIds: List.unmodifiable(ids),
+  );
 
   int get net => changes.values.fold(0, (sum, amount) => sum + amount);
 
@@ -345,6 +359,7 @@ class MoneyEntry {
     'changes': changes.map((key, value) => MapEntry(key.name, value)),
     'dreamId': dreamId,
     'category': category,
+    'remoteIds': remoteIds,
   };
 
   factory MoneyEntry.fromJson(Map<String, dynamic> json) => MoneyEntry(
@@ -357,6 +372,11 @@ class MoneyEntry {
     ),
     dreamId: json['dreamId'] as String?,
     category: json['category'] as String?,
+    remoteIds:
+        (json['remoteIds'] as List?)
+            ?.map((e) => (e as num).toInt())
+            .toList() ??
+        const [],
   );
 }
 

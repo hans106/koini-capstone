@@ -41,6 +41,144 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
   late final _provider = _viewModelProvider(widget);
   DreamsViewModel get model => ref.read(_provider);
 
+  Future<void> _confirmPurchase(BuildContext context, Dream dream) async {
+    final saved = model.savedFor(dream);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (dialog) => AlertDialog(
+        title: heading('Tandai sudah dibeli?'),
+        content: Text(
+          'Saldo toples Tabung akan berkurang ${rupiah(saved)} untuk ${dream.name} '
+          'agar cocok dengan uang fisik di celengan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Ya, sudah dibeli'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted || model.busy) return;
+    final ok = await model.purchaseDream(dream);
+    if (!context.mounted) return;
+    if (ok) {
+      SfxService.celebrate();
+      note(context, '${dream.name} ditandai sudah dibeli!');
+    } else {
+      note(context, model.error ?? 'Belum bisa mencatat pembelian.');
+    }
+  }
+
+  Future<void> _editDream(BuildContext context, Dream dream) async {
+    final nameCtrl = TextEditingController(text: dream.name);
+    final targetCtrl = TextEditingController(
+      text: formatRupiahInput(dream.target),
+    );
+    ({String name, int target})? input;
+    try {
+      input = await showDialog<({String name, int target})>(
+        context: context,
+        useRootNavigator: false,
+        builder: (dialog) => AlertDialog(
+          title: heading('Ubah impian'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama impian',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: targetCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: const [RupiahInputFormatter()],
+                  decoration: const InputDecoration(
+                    labelText: 'Harga target',
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final raw = targetCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+                final parsed = int.tryParse(raw) ?? 0;
+                Navigator.pop(dialog, (name: nameCtrl.text, target: parsed));
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      nameCtrl.dispose();
+      targetCtrl.dispose();
+    }
+    if (input == null || !context.mounted || model.busy) return;
+    final ok = await model.updateDream(
+      dream,
+      name: input.name,
+      target: input.target,
+    );
+    if (!context.mounted) return;
+    note(
+      context,
+      ok ? 'Impian diperbarui.' : (model.error ?? 'Gagal mengubah impian.'),
+    );
+  }
+
+  Future<void> _deleteDream(BuildContext context, Dream dream) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (dialog) => AlertDialog(
+        title: heading('Hapus impian?'),
+        content: const Text(
+          'Tabungan yang sudah terkumpul akan kembali ke toples Tabung umum.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted || model.busy) return;
+    final ok = await model.deleteDream(dream);
+    if (!context.mounted) return;
+    if (ok) {
+      Navigator.pop(context);
+      note(context, 'Impian dihapus.');
+    } else {
+      note(context, model.error ?? 'Gagal menghapus impian.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(_provider);
@@ -59,6 +197,7 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
     }
     final progress = model.progress(dream);
     final remaining = model.remaining(dream);
+    final purchased = model.isPurchased(dream);
     final next = [
       25,
       50,
@@ -67,8 +206,8 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
     return KPage(
       title: dream.name,
       footer: KButton(
-        remaining == 0 ? 'Daftar impian' : 'Tambah tabungan',
-        onTap: remaining == 0
+        remaining == 0 || purchased ? 'Daftar impian' : 'Tambah tabungan',
+        onTap: remaining == 0 || purchased
             ? () => Navigator.pop(context)
             : () => openPage(
                 context,
@@ -111,7 +250,18 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
           '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)}',
           align: TextAlign.center,
         ),
-        if (remaining > 0 && model.availableSavings > 0) ...[
+        if (purchased) ...[
+          const Gap(10),
+          const Center(
+            child: Pill(
+              'Sudah dibeli',
+              selected: true,
+              color: KColors.mint,
+              icon: Icons.check_circle_outline,
+            ),
+          ),
+        ],
+        if (!purchased && remaining > 0 && model.availableSavings > 0) ...[
           const Gap(12),
           KRow(
             'Masukkan tabungan ke ${dream.name}',
@@ -182,11 +332,26 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         ),
         const Gap(),
         KCallout(
-          remaining == 0 ? 'Impian terwujud!' : 'Makin dekat!',
-          remaining == 0 ? 'Ajak Ayah/Bunda merayakan.' : 'Terus menabung, ya!',
+          purchased
+              ? 'Impian sudah terbeli!'
+              : remaining == 0
+              ? 'Impian terwujud!'
+              : 'Makin dekat!',
+          purchased
+              ? 'Catatan tabungan impian ini sudah dipotong saat pembelian.'
+              : remaining == 0
+              ? 'Ajak Ayah/Bunda merayakan.'
+              : 'Terus menabung, ya!',
         ),
+        if (remaining == 0 && !purchased) ...[
+          const Gap(9),
+          KButton(
+            'Tandai sudah dibeli',
+            onTap: model.busy ? null : () => _confirmPurchase(context, dream),
+          ),
+        ],
         const Gap(9),
-        if (remaining > 0)
+        if (remaining > 0) ...[
           KButton(
             'Simulasi',
             secondary: true,
@@ -200,6 +365,44 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
               );
             },
           ),
+          const Gap(9),
+        ],
+        if (!purchased) ...[
+          if (model.featured?.id != dream.id && remaining > 0) ...[
+            KRow(
+              'Jadikan impian utama',
+              'Tabungan otomatis akan diarahkan ke ${dream.name}.',
+              color: KColors.gold,
+              icon: const Icon(Icons.star_outline, color: KColors.gold),
+              onTap: () async {
+                if (model.busy) return;
+                final ok = await model.setPrimaryDream(dream);
+                if (!context.mounted) return;
+                note(
+                  context,
+                  ok
+                      ? '${dream.name} menjadi impian utama.'
+                      : (model.error ?? 'Gagal mengatur impian utama.'),
+                );
+              },
+            ),
+            const Gap(8),
+          ],
+          KRow(
+            'Ubah impian',
+            'Ganti nama atau harga target.',
+            icon: const Icon(Icons.edit_outlined, color: KColors.gold),
+            onTap: () => _editDream(context, dream),
+          ),
+          const Gap(8),
+          KRow(
+            'Hapus impian',
+            'Tabungan yang terkumpul kembali ke toples Tabung umum.',
+            color: KColors.error,
+            icon: const Icon(Icons.delete_outline, color: KColors.error),
+            onTap: () => _deleteDream(context, dream),
+          ),
+        ],
       ],
     );
   }

@@ -103,7 +103,22 @@ abstract interface class KoiniRemoteRepository {
 
   Future<void> markDreamAchieved({required int impianId});
 
-  Future<void> insertEntry({required int anakId, required MoneyEntry entry});
+  Future<void> updateDream({
+    required int impianId,
+    required String name,
+    required int target,
+  });
+
+  Future<void> deleteDream({required int impianId});
+
+  Future<void> setPrimaryDream({required int anakId, required int impianId});
+
+  Future<List<int>> insertEntry({
+    required int anakId,
+    required MoneyEntry entry,
+  });
+
+  Future<void> deleteCatatanRows({required List<int> catatanIds});
 
   Future<void> syncUnlockedBadges({
     required int anakId,
@@ -306,6 +321,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         .select('impian_id, nama, gambar, target_harga')
         .eq('anak_id', anakId)
         .neq('status', 'batal')
+        .order('is_utama', ascending: false)
         .order('impian_id', ascending: true);
     final dreams = [
       for (final row in dreamRows)
@@ -568,11 +584,47 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   }
 
   @override
-  Future<void> insertEntry({
+  Future<void> updateDream({
+    required int impianId,
+    required String name,
+    required int target,
+  }) async {
+    if (!isSignedIn) return;
+    await _client
+        .from('impian')
+        .update({'nama': _clip(name.trim(), 100), 'target_harga': target})
+        .eq('impian_id', impianId);
+  }
+
+  @override
+  Future<void> deleteDream({required int impianId}) async {
+    if (!isSignedIn) return;
+    await _client.from('impian').delete().eq('impian_id', impianId);
+  }
+
+  @override
+  Future<void> setPrimaryDream({
+    required int anakId,
+    required int impianId,
+  }) async {
+    if (!isSignedIn) return;
+    await _client
+        .from('impian')
+        .update({'is_utama': false})
+        .eq('anak_id', anakId)
+        .eq('status', 'aktif');
+    await _client
+        .from('impian')
+        .update({'is_utama': true})
+        .eq('impian_id', impianId);
+  }
+
+  @override
+  Future<List<int>> insertEntry({
     required int anakId,
     required MoneyEntry entry,
   }) async {
-    if (!isSignedIn) return;
+    if (!isSignedIn) return const [];
     final rows = <Map<String, dynamic>>[];
     final impianId = int.tryParse(entry.dreamId ?? '');
     final dateText = isoDate(entry.date);
@@ -583,9 +635,12 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     for (final change in entry.changes.entries) {
       if (change.value == 0) continue;
       final isIncome = change.value > 0;
+      final linkDream =
+          change.key == Jar.tabung &&
+          (isIncome || entry.kind == EntryKind.dreamPurchase);
       rows.add({
         'anak_id': anakId,
-        'impian_id': change.key == Jar.tabung && isIncome ? impianId : null,
+        'impian_id': linkDream ? impianId : null,
         'toples': change.key.name,
         'jenis': isIncome ? 'masuk' : 'keluar',
         'kategori': _kategoriFor(entry.kind),
@@ -622,8 +677,18 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         },
       ]);
     }
-    if (rows.isEmpty) return;
-    await _client.from('catatan').insert(rows);
+    if (rows.isEmpty) return const [];
+    final inserted = await _client
+        .from('catatan')
+        .insert(rows)
+        .select('catatan_id');
+    return [for (final row in inserted) (row['catatan_id'] as num).toInt()];
+  }
+
+  @override
+  Future<void> deleteCatatanRows({required List<int> catatanIds}) async {
+    if (!isSignedIn || catatanIds.isEmpty) return;
+    await _client.from('catatan').delete().inFilter('catatan_id', catatanIds);
   }
 
   @override
@@ -936,7 +1001,8 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     EntryKind.save ||
     EntryKind.income ||
     EntryKind.transfer ||
-    EntryKind.giftReturn => 'lainnya',
+    EntryKind.giftReturn ||
+    EntryKind.dreamPurchase => 'lainnya',
   };
 
   String _clip(String value, int maxLen) =>
@@ -954,6 +1020,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       // 1. Regroup multi-jar allowance rows ('uang_saku') on the same date/note.
       if (kategori == 'uang_saku' && row['jenis'] == 'masuk') {
         final changes = <Jar, int>{};
+        final ids = <int>[];
         var total = 0;
         var j = i;
         while (j < rows.length) {
@@ -967,6 +1034,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
           final jar = _jarFromRow(next);
           if (changes.containsKey(jar)) break;
           final nominal = (next['nominal'] as num).toInt();
+          if (next['catatan_id'] case final num id) {
+            ids.add(id.toInt());
+          }
           changes[jar] = nominal;
           total += nominal;
           j++;
@@ -978,6 +1048,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
             amount: total,
             note: note,
             changes: Map.unmodifiable(changes),
+            remoteIds: List.unmodifiable(ids),
           ),
         );
         i = j;
@@ -1000,6 +1071,10 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
                 (row['toples'] == 'tabung' && next['toples'] == 'jajan'));
         if (isPair) {
           final inRow = row['jenis'] == 'masuk' ? row : next;
+          final ids = <int>[
+            if (row['catatan_id'] case final num a) a.toInt(),
+            if (next['catatan_id'] case final num b) b.toInt(),
+          ];
           result.add(
             MoneyEntry(
               kind: EntryKind.leftoverTransfer,
@@ -1010,6 +1085,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
               dreamId: inRow['impian_id'] == null
                   ? null
                   : '${(inRow['impian_id'] as num).toInt()}',
+              remoteIds: List.unmodifiable(ids),
             ),
           );
           i += 2;
@@ -1037,6 +1113,10 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
           final dreamId = inRow['impian_id'] == null
               ? null
               : '${(inRow['impian_id'] as num).toInt()}';
+          final ids = List<int>.unmodifiable([
+            if (row['catatan_id'] case final num a) a.toInt(),
+            if (next['catatan_id'] case final num b) b.toInt(),
+          ]);
           if (outJar == inJar) {
             result.add(
               MoneyEntry(
@@ -1046,6 +1126,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
                 note: note,
                 changes: const {},
                 dreamId: dreamId,
+                remoteIds: ids,
               ),
             );
           } else {
@@ -1059,6 +1140,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
                 note: note,
                 changes: {outJar: -nomA, inJar: nomA},
                 dreamId: dreamId,
+                remoteIds: ids,
               ),
             );
           }
@@ -1083,6 +1165,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     final isIn = row['jenis'] == 'masuk';
     final nominal = (row['nominal'] as num).toInt();
     final kategori = row['kategori'] as String? ?? 'lainnya';
+    final impianId = row['impian_id'] == null
+        ? null
+        : '${(row['impian_id'] as num).toInt()}';
     final kind = switch (kategori) {
       'uang_saku' => EntryKind.allowance,
       'jajan' => EntryKind.spend,
@@ -1092,7 +1177,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       'bonus' => EntryKind.bonus,
       'hadiah' => isIn ? EntryKind.income : EntryKind.gift,
       _ =>
-        isIn && jar == Jar.tabung
+        !isIn && jar == Jar.tabung && impianId != null
+            ? EntryKind.dreamPurchase
+            : isIn && jar == Jar.tabung
             ? EntryKind.save
             : (isIn ? EntryKind.income : EntryKind.spend),
     };
@@ -1102,9 +1189,10 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       amount: nominal,
       note: (row['keterangan'] as String?) ?? '',
       changes: {jar: isIn ? nominal : -nominal},
-      dreamId: row['impian_id'] == null
-          ? null
-          : '${(row['impian_id'] as num).toInt()}',
+      dreamId: impianId,
+      remoteIds: row['catatan_id'] == null
+          ? const []
+          : List.unmodifiable([(row['catatan_id'] as num).toInt()]),
     );
   }
 

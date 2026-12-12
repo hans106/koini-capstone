@@ -87,20 +87,43 @@ class KoiniStore extends ChangeNotifier {
   int netSavings(Iterable<MoneyEntry> period) =>
       period.fold(0, (sum, entry) => sum + (entry.changes[Jar.tabung] ?? 0));
 
-  int balance(Jar jar) =>
-      _data.entries.fold(0, (sum, item) => sum + (item.changes[jar] ?? 0));
+  bool _isPurchasedIn(KoiniData data, Dream dream) => data.entries.any(
+    (entry) =>
+        entry.kind == EntryKind.dreamPurchase && entry.dreamId == dream.id,
+  );
+  bool isPurchased(Dream dream) => _isPurchasedIn(_data, dream);
+
+  int _balanceIn(KoiniData data, Jar jar) =>
+      data.entries.fold(0, (sum, item) => sum + (item.changes[jar] ?? 0));
+
+  int balance(Jar jar) => _balanceIn(_data, jar);
   int get total => Jar.values.fold(0, (sum, jar) => sum + balance(jar));
-  int savedFor(Dream dream) => _data.entries
-      .where((entry) => entry.dreamId == dream.id)
+
+  int _savedForIn(KoiniData data, Dream dream) => data.entries
+      .where(
+        (entry) =>
+            entry.dreamId == dream.id &&
+            entry.kind != EntryKind.dreamPurchase,
+      )
       .fold(0, (sum, entry) => sum + entry.amount);
+
+  int savedFor(Dream dream) => _savedForIn(_data, dream);
   int remaining(Dream dream) => max(0, dream.target - savedFor(dream));
   double progress(Dream dream) =>
       (savedFor(dream) / dream.target).clamp(0.0, 1.0);
-  int get availableSavings =>
-      balance(Jar.tabung) -
-      dreams.fold(0, (sum, dream) => sum + savedFor(dream));
+
+  int _availableSavingsIn(KoiniData data) =>
+      _balanceIn(data, Jar.tabung) -
+      data.dreams
+          .where((dream) => !_isPurchasedIn(data, dream))
+          .fold(0, (sum, dream) => sum + _savedForIn(data, dream));
+
+  int get availableSavings => _availableSavingsIn(_data);
   Dream? get activeDream =>
-      dreams.where((dream) => remaining(dream) > 0).firstOrNull ??
+      dreams
+          .where((dream) => !isPurchased(dream) && remaining(dream) > 0)
+          .firstOrNull ??
+      dreams.where((dream) => !isPurchased(dream)).firstOrNull ??
       dreams.firstOrNull;
   List<MoneyEntry> get thisWeek =>
       entries.where((entry) => !entry.date.isBefore(weekStart(now))).toList();
@@ -562,6 +585,8 @@ class KoiniStore extends ChangeNotifier {
         case EntryKind.gift:
         case EntryKind.giftReturn:
           return 'Gunakan halaman penerimaan untuk mencatat ini.';
+        case EntryKind.dreamPurchase:
+          return 'Gunakan halaman impian untuk mencatat pembelian.';
       }
       created = MoneyEntry(
         kind: kind,
@@ -583,6 +608,181 @@ class KoiniStore extends ChangeNotifier {
     if (kind == EntryKind.save && dream != null && remaining(dream) == 0) {
       await _markDreamAchievedRemote(dream);
     }
+    await _syncBadgesToRemote();
+    return null;
+  }
+
+  Future<String?> deleteEntry(MoneyEntry target) async {
+    MoneyEntry? removed;
+    final error = await _change((next) {
+      final idx = _findEntryIndex(next.entries, target);
+      if (idx < 0) return 'Transaksi tidak ditemukan.';
+      removed = next.entries.removeAt(idx);
+      final hasNegativeJar = Jar.values.any(
+        (jar) => _balanceIn(next, jar) < 0,
+      );
+      if (hasNegativeJar || _availableSavingsIn(next) < 0) {
+        return 'Transaksi ini tidak bisa dihapus karena uangnya sudah dipakai transaksi lain.';
+      }
+      return null;
+    });
+    if (error != null) return error;
+    final repo = remote;
+    final ids = removed?.remoteIds ?? const [];
+    if (repo != null && repo.isSignedIn && ids.isNotEmpty) {
+      try {
+        await repo.deleteCatatanRows(catatanIds: ids);
+      } catch (e) {
+        debugPrint('Koini entry delete remote sync: $e');
+      }
+    }
+    return null;
+  }
+
+  Future<String?> updateDream(
+    Dream dream, {
+    required String name,
+    required int target,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || !_validAmount(target)) {
+      return 'Isi nama dan harga target yang valid.';
+    }
+    Dream? updated;
+    final error = await _change((next) {
+      final idx = next.dreams.indexWhere((d) => d.id == dream.id);
+      if (idx < 0) return 'Impian ini tidak ditemukan.';
+      if (_isPurchasedIn(next, next.dreams[idx])) {
+        return 'Impian yang sudah dibeli tidak dapat diubah.';
+      }
+      final currentSaved = _savedForIn(next, next.dreams[idx]);
+      if (target < currentSaved) {
+        return 'Target tidak boleh lebih kecil dari tabungan yang sudah terkumpul.';
+      }
+      final old = next.dreams[idx];
+      updated = Dream(
+        id: old.id,
+        name: trimmed,
+        image: old.image,
+        target: target,
+        weekly: old.weekly,
+        deadline: old.deadline,
+      );
+      next.dreams[idx] = updated!;
+      return null;
+    });
+    if (error != null) return error;
+    final repo = remote;
+    final dbId = int.tryParse(dream.id);
+    if (repo != null && repo.isSignedIn && dbId != null) {
+      try {
+        await repo.updateDream(impianId: dbId, name: trimmed, target: target);
+      } catch (e) {
+        debugPrint('Koini dream update sync: $e');
+      }
+    }
+    if (updated != null && remaining(updated!) == 0) {
+      await _markDreamAchievedRemote(updated!);
+    }
+    await _syncBadgesToRemote();
+    return null;
+  }
+
+  Future<String?> deleteDream(Dream dream) async {
+    final error = await _change((next) {
+      final idx = next.dreams.indexWhere((d) => d.id == dream.id);
+      if (idx < 0) return 'Impian ini tidak ditemukan.';
+      if (_isPurchasedIn(next, next.dreams[idx])) {
+        return 'Impian yang sudah dibeli tidak dapat dihapus.';
+      }
+      next.dreams.removeAt(idx);
+      for (var i = 0; i < next.entries.length; i++) {
+        final e = next.entries[i];
+        if (e.dreamId == dream.id) {
+          next.entries[i] = MoneyEntry(
+            kind: e.kind,
+            date: e.date,
+            amount: e.amount,
+            note: e.note,
+            changes: e.changes,
+            category: e.category,
+            remoteIds: e.remoteIds,
+          );
+        }
+      }
+      return null;
+    });
+    if (error != null) return error;
+    final repo = remote;
+    final dbId = int.tryParse(dream.id);
+    if (repo != null && repo.isSignedIn && dbId != null) {
+      try {
+        await repo.deleteDream(impianId: dbId);
+      } catch (e) {
+        debugPrint('Koini dream delete sync: $e');
+      }
+    }
+    return null;
+  }
+
+  Future<String?> setPrimaryDream(Dream dream) async {
+    final error = await _change((next) {
+      final idx = next.dreams.indexWhere((d) => d.id == dream.id);
+      if (idx < 0) return 'Impian ini tidak ditemukan.';
+      if (_isPurchasedIn(next, next.dreams[idx])) {
+        return 'Impian ini sudah dibeli.';
+      }
+      final item = next.dreams.removeAt(idx);
+      next.dreams.insert(0, item);
+      return null;
+    });
+    if (error != null) return error;
+    final repo = remote;
+    final childId = _data.anakId;
+    final dbId = int.tryParse(dream.id);
+    if (repo != null && repo.isSignedIn && childId != null && dbId != null) {
+      try {
+        await repo.setPrimaryDream(anakId: childId, impianId: dbId);
+      } catch (e) {
+        debugPrint('Koini primary dream sync: $e');
+      }
+    }
+    return null;
+  }
+
+  Future<String?> purchaseDream(Dream dream) async {
+    MoneyEntry? created;
+    final error = await _change((next) {
+      final idx = next.dreams.indexWhere((d) => d.id == dream.id);
+      if (idx < 0) return 'Impian ini tidak ditemukan.';
+      final item = next.dreams[idx];
+      if (_isPurchasedIn(next, item)) {
+        return 'Impian ini sudah ditandai dibeli.';
+      }
+      final saved = _savedForIn(next, item);
+      if (saved < item.target) {
+        return 'Tabungan impian belum mencapai 100%.';
+      }
+      if (_balanceIn(next, Jar.tabung) < saved) {
+        return 'Saldo toples Tabung tidak cukup.';
+      }
+      created = MoneyEntry(
+        kind: EntryKind.dreamPurchase,
+        date: now,
+        amount: saved,
+        note: 'Beli impian: ${item.name}',
+        changes: {Jar.tabung: -saved},
+        dreamId: item.id,
+      );
+      next.entries.add(created!);
+      _study(next);
+      return null;
+    });
+    if (error != null) return error;
+    if (created case final entry?) {
+      await _syncEntryToRemote(entry);
+    }
+    await _markDreamAchievedRemote(dream);
     await _syncBadgesToRemote();
     return null;
   }
@@ -1294,12 +1494,57 @@ class KoiniStore extends ChangeNotifier {
     return repo.checkMidtransStatus(orderId: orderId);
   }
 
+  int _findEntryIndex(List<MoneyEntry> list, MoneyEntry target) {
+    bool sameIds(List<int> a, List<int> b) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) return false;
+      }
+      return true;
+    }
+
+    bool sameChanges(Map<Jar, int> a, Map<Jar, int> b) {
+      if (a.length != b.length) return false;
+      for (final entry in a.entries) {
+        if (b[entry.key] != entry.value) return false;
+      }
+      return true;
+    }
+
+    for (var i = list.length - 1; i >= 0; i--) {
+      final entry = list[i];
+      if (target.remoteIds.isNotEmpty &&
+          entry.remoteIds.isNotEmpty &&
+          sameIds(entry.remoteIds, target.remoteIds)) {
+        return i;
+      }
+      if (entry.kind == target.kind &&
+          entry.date == target.date &&
+          entry.amount == target.amount &&
+          entry.note == target.note &&
+          entry.dreamId == target.dreamId &&
+          entry.category == target.category &&
+          sameChanges(entry.changes, target.changes)) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   Future<void> _syncEntryToRemote(MoneyEntry entry) async {
     final repo = remote;
     final id = _data.anakId;
     if (repo == null || !repo.isSignedIn || id == null) return;
     try {
-      await repo.insertEntry(anakId: id, entry: entry);
+      final ids = await repo.insertEntry(anakId: id, entry: entry);
+      if (ids.isEmpty) return;
+      await _change((next) {
+        final idx = _findEntryIndex(next.entries, entry);
+        if (idx >= 0) {
+          next.entries[idx] = next.entries[idx].withRemoteIds(ids);
+        }
+        return null;
+      });
     } catch (e) {
       debugPrint('Koini entry remote sync: $e');
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:koini/core/utils/rupiah_input.dart';
 
 import 'controls.dart';
 import 'text.dart';
@@ -26,37 +27,48 @@ class KField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-      ),
-      const Gap(5),
-      TextField(
-        controller: controller,
-        obscureText: secret,
-        onChanged: onChanged,
-        keyboardType: numeric
-            ? TextInputType.number
-            : email
-            ? TextInputType.emailAddress
-            : TextInputType.text,
-        textCapitalization: numeric || email || secret
-            ? TextCapitalization.none
-            : TextCapitalization.sentences,
-        inputFormatters: [
-          if (numeric) FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(length ?? (numeric ? 9 : 80)),
-        ],
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixText: numeric && !secret ? 'Rp ' : null,
+  Widget build(BuildContext context) {
+    final isCurrency = numeric && !secret;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
         ),
-      ),
-    ],
-  );
+        const Gap(5),
+        TextField(
+          controller: controller,
+          obscureText: secret,
+          onChanged: onChanged == null
+              ? null
+              : (value) => onChanged!(
+                  isCurrency ? value.replaceAll(RegExp(r'[^0-9]'), '') : value,
+                ),
+          keyboardType: numeric
+              ? TextInputType.number
+              : email
+              ? TextInputType.emailAddress
+              : TextInputType.text,
+          textCapitalization: numeric || email || secret
+              ? TextCapitalization.none
+              : TextCapitalization.sentences,
+          inputFormatters: [
+            if (isCurrency)
+              RupiahInputFormatter(maxDigits: length ?? 9)
+            else ...[
+              if (numeric) FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(length ?? (numeric ? 9 : 80)),
+            ],
+          ],
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixText: isCurrency ? 'Rp ' : null,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class Keypad extends StatelessWidget {

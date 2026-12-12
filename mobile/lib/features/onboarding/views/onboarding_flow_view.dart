@@ -55,8 +55,8 @@ class _OnboardingFlowViewState extends ConsumerState<OnboardingFlowView> {
   void initState() {
     super.initState();
     name = TextEditingController(text: form.name);
-    allowance = TextEditingController(text: form.amount.toString());
-    limit = TextEditingController(text: form.dailyLimit.toString());
+    allowance = TextEditingController(text: formatRupiahInput(form.amount));
+    limit = TextEditingController(text: formatRupiahInput(form.dailyLimit));
   }
 
   @override

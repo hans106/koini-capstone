@@ -1,4 +1,5 @@
 import 'package:koini/core/utils/keypad_value.dart';
+import 'package:koini/core/utils/rupiah_input.dart';
 import 'package:koini/core/viewmodels/view_model.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_store.dart';
@@ -49,11 +50,11 @@ class OnboardingViewModel extends ViewModel {
   void changeParentName(String value) => _parentName = value;
   void changeEmail(String value) => _email = value;
   void changeAllowance(String value) {
-    _amount = int.tryParse(value) ?? 0;
+    _amount = parseRupiahInput(value);
     _split = null;
   }
 
-  void changeLimit(String value) => _dailyLimit = int.tryParse(value) ?? 0;
+  void changeLimit(String value) => _dailyLimit = parseRupiahInput(value);
 
   void setPeriod(AllowancePeriod value) {
     _period = value;

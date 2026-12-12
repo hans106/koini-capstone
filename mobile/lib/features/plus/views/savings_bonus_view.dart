@@ -34,8 +34,8 @@ class SavingsBonusView extends ConsumerStatefulWidget {
 }
 
 class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
-  final _minController = TextEditingController(text: '50000');
-  final _bonusController = TextEditingController(text: '5000');
+  final _minController = TextEditingController(text: '50.000');
+  final _bonusController = TextEditingController(text: '5.000');
 
   late final _provider = _viewModelProvider(widget);
   SavingsBonusViewModel get model => ref.read(_provider);
@@ -125,7 +125,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
                   'Minimal saldo tabungan (Rupiah)',
                   _minController,
                   numeric: true,
-                  hint: '50000',
+                  hint: '50.000',
                   onChanged: model.setMinSavings,
                 ),
                 const Gap(8),
@@ -133,7 +133,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
                   'Nominal bonus (Rupiah)',
                   _bonusController,
                   numeric: true,
-                  hint: '5000',
+                  hint: '5.000',
                   onChanged: model.setBonusAmount,
                 ),
                 const Gap(8),

@@ -1,3 +1,4 @@
+import 'package:koini/core/utils/rupiah_input.dart';
 import 'package:koini/core/viewmodels/view_model.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_store.dart';
@@ -15,17 +16,17 @@ class GiftSeasonViewModel extends StoreViewModel {
       _total - _held - _parts.values.fold<int>(0, (a, b) => a + b);
 
   void changeTotal(String value) {
-    _total = int.tryParse(value) ?? 0;
+    _total = parseRupiahInput(value);
     changed();
   }
 
   void changeHeld(String value) {
-    _held = int.tryParse(value) ?? 0;
+    _held = parseRupiahInput(value);
     changed();
   }
 
   void changePart(Jar jar, String value) {
-    _parts[jar] = int.tryParse(value) ?? 0;
+    _parts[jar] = parseRupiahInput(value);
     changed();
   }
 
@@ -56,5 +57,5 @@ class GiftReleaseViewModel extends StoreViewModel {
   }
 
   Future<bool> save(String amount) =>
-      submit(() => _store.releaseGift(int.tryParse(amount) ?? 0, destination));
+      submit(() => _store.releaseGift(parseRupiahInput(amount), destination));
 }

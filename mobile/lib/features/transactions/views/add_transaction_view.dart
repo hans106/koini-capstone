@@ -21,6 +21,7 @@ final _viewModelProvider = ChangeNotifierProvider.autoDispose
         dream: view.dream,
         destination: view.destination,
         source: view.source,
+        initialAmount: view.initialAmount,
       ),
     );
 
@@ -32,12 +33,16 @@ class AddTransactionView extends ConsumerStatefulWidget {
     this.dream,
     this.destination,
     this.source,
+    this.initialAmount,
+    this.initialNote,
   });
   final KoiniStore store;
   final EntryKind kind;
   final Dream? dream;
   final Jar? destination;
   final Jar? source;
+  final int? initialAmount;
+  final String? initialNote;
 
   @override
   ConsumerState<AddTransactionView> createState() => _AddTransactionViewState();
@@ -50,6 +55,14 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
   EntryKind get kind => form.kind;
   Dream? get dream => form.dream;
   int get amount => form.amount;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialNote case final text?) {
+      memo.text = text;
+    }
+  }
 
   @override
   void dispose() {

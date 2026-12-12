@@ -34,8 +34,8 @@ class _AllowanceSettingsViewState extends ConsumerState<AllowanceSettingsView> {
   @override
   void initState() {
     super.initState();
-    amountField = TextEditingController(text: form.total.toString());
-    limitField = TextEditingController(text: form.limit.toString());
+    amountField = TextEditingController(text: formatRupiahInput(form.total));
+    limitField = TextEditingController(text: formatRupiahInput(form.limit));
   }
 
   @override

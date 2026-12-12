@@ -5,8 +5,9 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/models/transaction_totals.dart';
 
 class EntryRow extends StatelessWidget {
-  const EntryRow(this.entry, {super.key});
+  const EntryRow(this.entry, {super.key, this.onTap});
   final MoneyEntry entry;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +24,7 @@ class EntryRow extends StatelessWidget {
       ].join(' · '),
       icon: Icon(Icons.circle, color: entryColor(entry.kind), size: 14),
       trailing: heading('$prefix${rupiah(entry.amount)}', size: 15),
+      onTap: onTap,
     );
   }
 }
@@ -31,6 +33,7 @@ Color entryColor(EntryKind kind) => switch (kind) {
   EntryKind.save => KColors.mint,
   EntryKind.spend => KColors.peach,
   EntryKind.give => KColors.lavender,
+  EntryKind.dreamPurchase => KColors.mint,
   _ => KColors.gold,
 };
 

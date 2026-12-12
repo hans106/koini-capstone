@@ -7,6 +7,7 @@ import 'package:koini/app/child_shell.dart';
 import 'package:koini/core/widgets/koini_ui.dart';
 import 'package:koini/features/transactions/viewmodels/transaction_history_viewmodel.dart';
 import 'package:koini/features/transactions/widgets/transaction_summary.dart';
+import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
 
@@ -34,6 +35,39 @@ class _TransactionHistoryViewState
   KoiniStore get store => widget.store;
   late final _provider = _viewModelProvider(widget);
   TransactionHistoryViewModel get model => ref.read(_provider);
+
+  Future<void> _confirmDelete(BuildContext context, MoneyEntry entry) async {
+    final detail = entry.note.isEmpty
+        ? '${entry.kind.label} · ${rupiah(entry.amount)}'
+        : '${entry.kind.label} · ${rupiah(entry.amount)} (${entry.note})';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (dialog) => AlertDialog(
+        title: heading('Hapus transaksi?'),
+        content: Text(
+          '$detail\n\nMenghapus transaksi ini akan mengembalikan saldo toples seperti sebelumnya.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted || model.busy) return;
+    final ok = await model.deleteEntry(entry);
+    if (!context.mounted) return;
+    note(
+      context,
+      ok ? 'Transaksi dihapus.' : (model.error ?? 'Gagal menghapus transaksi.'),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +101,10 @@ class _TransactionHistoryViewState
         for (final group in groups.entries) ...[
           heading(model.labelFor(group.key), size: 16),
           const Gap(6),
-          for (final entry in group.value) ...[EntryRow(entry), const Gap(8)],
+          for (final entry in group.value) ...[
+            EntryRow(entry, onTap: () => _confirmDelete(context, entry)),
+            const Gap(8),
+          ],
           const Gap(6),
         ],
         const Gap(6),

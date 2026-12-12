@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koini/core/utils/keypad_value.dart';
+import 'package:koini/core/utils/rupiah_input.dart';
 import 'package:koini/features/rewards/viewmodels/badge_progress.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_storage.dart';
@@ -509,6 +511,122 @@ void main() {
       expect(store.pendingLeftoverJajan, 0);
       expect(store.balance(Jar.jajan), 40000);
       expect(store.balance(Jar.tabung), 40000);
+    },
+  );
+
+  test(
+    'deleteEntry restores jar balance and blocks deleting already-spent funds',
+    () async {
+      await store.receiveAllowance();
+      expect(
+        await store.record(kind: EntryKind.spend, amount: 5000, note: 'Roti'),
+        isNull,
+      );
+      expect(store.balance(Jar.jajan), 45000);
+
+      final spendEntry = store.entries.firstWhere(
+        (e) => e.kind == EntryKind.spend,
+      );
+      final allowanceEntry = store.entries.firstWhere(
+        (e) => e.kind == EntryKind.allowance,
+      );
+
+      // Cannot delete allowance while 5000 from Jajan is already spent? Wait: deleting allowance
+      // leaves Jajan = -5000 < 0, so it must fail!
+      expect(await store.deleteEntry(allowanceEntry), isNotNull);
+      expect(store.balance(Jar.jajan), 45000);
+
+      // Deleting the mistaken spend restores Jajan back to 50000.
+      expect(await store.deleteEntry(spendEntry), isNull);
+      expect(store.balance(Jar.jajan), 50000);
+    },
+  );
+
+  test(
+    'dreams support update, setPrimary, delete, and purchase cleanly',
+    () async {
+      await store.addDream('Sepeda', 1, 100000, 20000);
+      await store.addDream('Lego', 2, 50000, 10000);
+      expect(store.activeDream?.name, 'Sepeda');
+
+      // Allocate 30000 to Sepeda.
+      expect(
+        await store.record(
+          kind: EntryKind.save,
+          amount: 30000,
+          note: 'Nabung',
+          dream: store.dreams.first,
+        ),
+        isNull,
+      );
+
+      // Make Lego primary.
+      expect(await store.setPrimaryDream(store.dreams.last), isNull);
+      expect(store.activeDream?.name, 'Lego');
+
+      // Update Lego target below 50000 succeeds while saved == 0, then save full 40000.
+      expect(
+        await store.updateDream(store.dreams.first, name: 'Lego City', target: 40000),
+        isNull,
+      );
+      expect(store.dreams.first.name, 'Lego City');
+      expect(
+        await store.record(
+          kind: EntryKind.save,
+          amount: 40000,
+          note: 'Lunas',
+          dream: store.dreams.first,
+        ),
+        isNull,
+      );
+      // Cannot shrink target below savedFor (40000).
+      expect(
+        await store.updateDream(store.dreams.first, name: 'Lego City', target: 35000),
+        isNotNull,
+      );
+
+      // Mark Lego City as purchased: deducts 40000 from Tabung while keeping Sepeda intact.
+      final lego = store.dreams.first;
+      expect(await store.purchaseDream(lego), isNull);
+      expect(store.isPurchased(lego), isTrue);
+      expect(store.progress(lego), 1.0);
+      expect(store.balance(Jar.tabung), 30000);
+      expect(store.availableSavings, 0);
+
+      // Delete Sepeda: returns its 30000 to availableSavings without changing Tabung balance.
+      final sepeda = store.dreams.last;
+      expect(await store.deleteDream(sepeda), isNull);
+      expect(store.dreams, hasLength(1));
+      expect(store.balance(Jar.tabung), 30000);
+      expect(store.availableSavings, 30000);
+    },
+  );
+
+  test(
+    'RupiahInputFormatter formats thousands with dots and preserves cursor',
+    () {
+      const formatter = RupiahInputFormatter();
+      TextEditingValue apply(String text, {int? offset}) =>
+          formatter.formatEditUpdate(
+            TextEditingValue.empty,
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: offset ?? text.length),
+            ),
+          );
+
+      expect(apply('100000').text, '100.000');
+      expect(apply('1000000').text, '1.000.000');
+      expect(apply('00050000').text, '50.000');
+      expect(apply('1234567890').text, '123.456.789');
+
+      // Typing '5' after '100' inside '100.000' moves cursor right after '5' -> '1.005|.000'
+      final midEdit = apply('1005.000', offset: 4);
+      expect(midEdit.text, '1.005.000');
+      expect(midEdit.selection.baseOffset, 5);
+
+      expect(formatRupiahInput(100000), '100.000');
+      expect(parseRupiahInput('100.000'), 100000);
     },
   );
 }

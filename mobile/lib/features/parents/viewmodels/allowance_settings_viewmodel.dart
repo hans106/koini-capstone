@@ -1,3 +1,4 @@
+import 'package:koini/core/utils/rupiah_input.dart';
 import 'package:koini/core/viewmodels/view_model.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_store.dart';
@@ -21,7 +22,7 @@ class AllowanceSettingsViewModel extends ViewModel {
   Map<Jar, int> get split => Map.unmodifiable(_split);
 
   void changeAmount(String value) {
-    _total = int.tryParse(value) ?? 0;
+    _total = parseRupiahInput(value);
     _split = KoiniStore.defaultSplit(_total);
     changed();
   }
@@ -31,7 +32,7 @@ class AllowanceSettingsViewModel extends ViewModel {
     changed();
   }
 
-  void changeLimit(String value) => _limit = int.tryParse(value) ?? 0;
+  void changeLimit(String value) => _limit = parseRupiahInput(value);
   void changeSplit(Map<Jar, int> value) => _split = Map.of(value);
 
   Future<bool> save() => submit(

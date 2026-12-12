@@ -107,8 +107,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 TextField(
                   controller: customController,
                   keyboardType: TextInputType.number,
+                  inputFormatters: const [RupiahInputFormatter()],
                   decoration: InputDecoration(
-                    hintText: 'Nominal lain (kosong = ${rupiah(model.allowance)})',
+                    prefixText: 'Rp ',
+                    hintText:
+                        'Nominal lain (kosong = ${formatRupiahInput(model.allowance)})',
                     border: const OutlineInputBorder(),
                     isDense: true,
                   ),

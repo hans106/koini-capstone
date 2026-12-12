@@ -109,7 +109,7 @@ class _CreateDreamViewState extends ConsumerState<CreateDreamView> {
           'Harga target',
           targetField,
           numeric: true,
-          hint: '100000',
+          hint: '100.000',
           onChanged: form.changeTarget,
         ),
         const Gap(10),

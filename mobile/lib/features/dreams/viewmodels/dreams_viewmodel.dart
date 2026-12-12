@@ -15,9 +15,21 @@ class DreamsViewModel extends StoreViewModel {
   int savedFor(Dream dream) => _store.savedFor(dream);
   int remaining(Dream dream) => _store.remaining(dream);
   double progress(Dream dream) => _store.progress(dream);
+  bool isPurchased(Dream dream) => _store.isPurchased(dream);
   int get availableSavings => _store.availableSavings;
   Future<bool> allocateAvailable(Dream dream) =>
       submit(() => _store.allocateAvailableSavingsToDream(dream));
+  Future<bool> updateDream(
+    Dream dream, {
+    required String name,
+    required int target,
+  }) => submit(() => _store.updateDream(dream, name: name, target: target));
+  Future<bool> deleteDream(Dream dream) =>
+      submit(() => _store.deleteDream(dream));
+  Future<bool> setPrimaryDream(Dream dream) =>
+      submit(() => _store.setPrimaryDream(dream));
+  Future<bool> purchaseDream(Dream dream) =>
+      submit(() => _store.purchaseDream(dream));
   SmartPlan simulation(Dream dream) => SmartPlan(
     target: dream.target,
     saved: savedFor(dream),

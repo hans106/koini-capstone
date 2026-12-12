@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:koini/app/app_router.dart';
 import 'package:koini/app/child_shell.dart';
 import 'package:koini/core/theme/koini_theme.dart';
 import 'package:koini/core/widgets/koini_ui.dart';
@@ -49,7 +50,40 @@ class _PiggyCheckViewState extends ConsumerState<PiggyCheckView> {
         : diff > 0
         ? 'Ada ${rupiah(diff)} uang fisik yang mungkin belum kamu catat sebagai uang masuk.'
         : 'Ada ${rupiah(diff.abs())} yang mungkin sempat terpakai jajan tapi belum dicatat.';
-    await kSheet(context, title, message);
+    if (diff == 0) {
+      await kSheet(context, title, message);
+      return;
+    }
+    final recordNow = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (dialog) => AlertDialog(
+        title: heading(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Nanti saja'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Catat selisih sekarang'),
+          ),
+        ],
+      ),
+    );
+    if (recordNow == true && mounted) {
+      await openPage<void>(
+        context,
+        KRoute.transaction,
+        extra: TransactionPrefill(
+          kind: diff > 0 ? EntryKind.income : EntryKind.spend,
+          destination: diff > 0 ? Jar.tabung : null,
+          initialAmount: diff.abs(),
+          initialNote: 'Penyesuaian cek celengan',
+        ),
+      );
+    }
   }
 
   @override
@@ -73,7 +107,7 @@ class _PiggyCheckViewState extends ConsumerState<PiggyCheckView> {
 
     return KPage(
       title: 'Cek celengan',
-      subtitle: 'Cocokkan uang tunaimu dengan catatan Koini',
+      subtitle: 'Hitung semua uang tunaimu (celengan Tabung + dompet Jajan + Berbagi)',
       footer: KButton(
         'Simpan hasil cek',
         onTap: model.busy || !model.hasInput ? null : _save,
@@ -85,7 +119,7 @@ class _PiggyCheckViewState extends ConsumerState<PiggyCheckView> {
             children: [
               const Illustration('piggy', size: 64),
               const Gap(6),
-              caption('Total catatan Koini (3 toples)'),
+              caption('Total catatan Koini (Tabung + Jajan + Berbagi)'),
               heading(
                 rupiah(model.recordedTotal),
                 size: 30,

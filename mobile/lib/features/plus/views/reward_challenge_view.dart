@@ -37,7 +37,7 @@ class RewardChallengeView extends ConsumerStatefulWidget {
 class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
   final _titleController = TextEditingController();
   final _reqController = TextEditingController();
-  final _rewardController = TextEditingController(text: '10000');
+  final _rewardController = TextEditingController(text: '10.000');
 
   late final _provider = _viewModelProvider(widget);
   RewardChallengeViewModel get model => ref.read(_provider);
@@ -57,7 +57,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
     if (ok) {
       _titleController.clear();
       _reqController.clear();
-      _rewardController.text = '10000';
+      _rewardController.text = '10.000';
       model
         ..setTitle('')
         ..setRequirement('')
@@ -142,7 +142,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
                   'Hadiah (Rupiah)',
                   _rewardController,
                   numeric: true,
-                  hint: '10000',
+                  hint: '10.000',
                   onChanged: model.setReward,
                 ),
                 const Gap(14),

@@ -1,3 +1,4 @@
+import 'package:koini/core/utils/rupiah_input.dart';
 import 'package:koini/core/viewmodels/view_model.dart';
 import 'package:koini/services/koini_store.dart';
 import 'package:koini/services/smart_plan.dart';
@@ -20,7 +21,7 @@ class DreamCreationViewModel extends ViewModel {
 
   void changeName(String value) => _name = value;
   void changeTarget(String value) {
-    _target = int.tryParse(value) ?? 0;
+    _target = parseRupiahInput(value);
     changed();
   }
 
