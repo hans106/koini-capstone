@@ -11,6 +11,11 @@ class RewardsViewModel extends StoreViewModel {
   int get age => _store.age;
   int get streak => _store.streak;
   int get stars => _store.stars;
+  int get level => _store.saverLevel.level;
+  String get levelTitle => _store.saverLevel.title;
+  double get levelProgress => _store.saverLevel.progress(_store.stars);
+  int get starsToNextLevel => _store.saverLevel.remainingStars(_store.stars);
+  bool get isMaxLevel => _store.saverLevel.nextStars == null;
   Iterable<KoiniBadge> get earned =>
       badges(_store).where((item) => item.earned);
   Iterable<KoiniBadge> get locked =>

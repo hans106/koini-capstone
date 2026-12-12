@@ -10,8 +10,10 @@ import 'package:koini/features/home/views/home_view.dart';
 import 'package:koini/features/home/widgets/child_navigation_bar.dart';
 import 'package:koini/features/missions/views/mission_map_view.dart';
 import 'package:koini/features/rewards/views/profile_view.dart';
+import 'package:koini/features/rewards/widgets/badge_icon.dart';
 import 'package:koini/features/transactions/views/transaction_history_view.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/sfx_service.dart';
 
 enum ChildTab { home, dreams, history, missions, profile }
 
@@ -44,6 +46,92 @@ class _ChildShellState extends ConsumerState<ChildShell> {
   late final _provider = _viewModelProvider(widget);
   ChildShellViewModel get model => ref.read(_provider);
   KoiniStore get store => widget.store;
+  bool _showingBadgeDialog = false;
+  Animation<double>? _secondaryAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.clearPendingBadgeCelebrations();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextAnim = ModalRoute.of(context)?.secondaryAnimation;
+    if (_secondaryAnim != nextAnim) {
+      _secondaryAnim?.removeStatusListener(_onRouteReturned);
+      _secondaryAnim = nextAnim;
+      _secondaryAnim?.addStatusListener(_onRouteReturned);
+    }
+  }
+
+  @override
+  void dispose() {
+    _secondaryAnim?.removeStatusListener(_onRouteReturned);
+    super.dispose();
+  }
+
+  void _onRouteReturned(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed &&
+        mounted &&
+        store.hasPendingBadgeCelebration &&
+        !_showingBadgeDialog) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkNewBadges());
+    }
+  }
+
+  Future<void> _checkNewBadges() async {
+    if (!mounted || _showingBadgeDialog) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    final badge = store.takePendingBadgeCelebration();
+    if (badge == null) return;
+    _showingBadgeDialog = true;
+    try {
+      SfxService.celebrate();
+      final openGallery = await showDialog<bool>(
+        context: context,
+        useRootNavigator: false,
+        builder: (dialog) => AlertDialog(
+          title: Row(
+            children: [
+              const BadgeIcon(true),
+              const SizedBox(width: 10),
+              Expanded(child: heading('Lencana baru!', size: 20)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading(badge.name, size: 17, color: KColors.gold),
+              const Gap(4),
+              Text(badge.description),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Lihat galeri'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Keren!'),
+            ),
+          ],
+        ),
+      );
+      if (openGallery == true && mounted) {
+        await openPage(context, KRoute.badges);
+      }
+    } finally {
+      _showingBadgeDialog = false;
+      if (mounted && store.hasPendingBadgeCelebration) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _checkNewBadges());
+      }
+    }
+  }
 
   void select(int tab) {
     if (widget.onSelectTab case final onSelect?) {
@@ -58,6 +146,9 @@ class _ChildShellState extends ConsumerState<ChildShell> {
   @override
   Widget build(BuildContext context) {
     ref.watch(_provider);
+    if (store.hasPendingBadgeCelebration && !_showingBadgeDialog) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkNewBadges());
+    }
     final title = [
       'Hai, ${model.name}!',
       'Impian kamu',
@@ -66,7 +157,7 @@ class _ChildShellState extends ConsumerState<ChildShell> {
       'Profil kamu',
     ][index];
     final subtitle = [
-      'Rencana uang sakumu hari ini.',
+      'Lv.${model.level} ${model.levelTitle} · Rencana uang sakumu hari ini.',
       '${model.dreamCount} impian sedang ditabung.',
       '',
       '${model.completedMissions} dari ${model.missionCount} misi',

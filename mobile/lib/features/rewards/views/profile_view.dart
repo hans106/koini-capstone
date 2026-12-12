@@ -50,11 +50,11 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Mascot(size: 108, glow: true)),
-        const Gap(7),
-        heading(model.name, size: 26, align: TextAlign.center),
+        const Center(child: Mascot(size: 80, glow: true)),
+        const Gap(6),
+        heading(model.name, size: 24, align: TextAlign.center),
         caption('${model.age} tahun', align: TextAlign.center),
-        const Gap(),
+        const Gap(8),
         Row(
           children: [
             Expanded(
@@ -68,7 +68,37 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             Expanded(child: Stat('Poin belajar', '${model.stars} bintang')),
           ],
         ),
-        const Gap(9),
+        const Gap(6),
+        KCard(
+          bright: true,
+          border: KColors.gold,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: heading(
+                      'Lv.${model.level} · ${model.levelTitle}',
+                      size: 16,
+                      color: KColors.gold,
+                    ),
+                  ),
+                  caption(
+                    model.isMaxLevel
+                        ? 'Maks'
+                        : '${model.starsToNextLevel}★ lagi',
+                    color: KColors.gold,
+                  ),
+                ],
+              ),
+              const Gap(4),
+              GoalProgress(model.levelProgress, color: KColors.gold),
+            ],
+          ),
+        ),
+        const Gap(6),
         KCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,27 +133,25 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             ],
           ),
         ),
-        const Gap(9),
+        const Gap(6),
         KRow(
           'Galeri lencana',
           'Lihat pencapaian dan tantangan baru',
           onTap: gallery,
         ),
-        const Gap(8),
+        const Gap(6),
         KRow(
           'Panduan Koini',
           'Lihat lagi cara pakai Koini (4 langkah)',
           onTap: () => showFirstTimeGuide(context),
         ),
-        const Gap(8),
+        const Gap(6),
         KRow(
           'Akses orang tua',
           'Serahkan HP ke Ayah/Bunda',
           onTap: widget.parentAccess,
           trailing: const Icon(Icons.lock_outline_rounded, color: KColors.gold),
         ),
-        const Gap(),
-        KButton('Galeri lencana', onTap: gallery),
         if (widget.onSignOut case final signOut?)
           TextButton(
             onPressed: () async {

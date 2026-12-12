@@ -458,6 +458,7 @@ class KoiniData {
   final bonuses = <SavingsBonus>[];
   final missionScores = <String, int>{};
   final studyDays = <String>{};
+  final noSpendDays = <String>{};
 
   bool get hasProfile => name.isNotEmpty;
 
@@ -490,6 +491,7 @@ class KoiniData {
     'bonuses': bonuses.map((item) => item.toJson()).toList(),
     'missionScores': missionScores,
     'studyDays': studyDays.toList(),
+    'noSpendDays': noSpendDays.toList(),
   };
 
   KoiniData();
@@ -547,5 +549,8 @@ class KoiniData {
     }
     missionScores.addAll((json['missionScores'] as Map).cast<String, int>());
     studyDays.addAll((json['studyDays'] as List).cast<String>());
+    if (json['noSpendDays'] case final List rawNoSpend) {
+      noSpendDays.addAll(rawNoSpend.cast<String>());
+    }
   }
 }

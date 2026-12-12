@@ -415,6 +415,38 @@ class _HomeViewState extends ConsumerState<HomeView> {
             ],
           ),
         ),
+        if (model.canClaimNoSpendToday) ...[
+          const Gap(9),
+          KRow(
+            'Tidak jajan',
+            'Jaga streak & dapat +2★ hari ini.',
+            color: KColors.mint,
+            bright: true,
+            icon: const Icon(
+              Icons.local_fire_department_rounded,
+              color: KColors.mint,
+            ),
+            onTap: () async {
+              if (model.busy) return;
+              final ok = await model.claimNoSpendDay();
+              if (!context.mounted) return;
+              if (ok) {
+                SfxService.celebrate();
+                note(context, 'Hebat! Streak terjaga & +2★ belajar.');
+              } else {
+                note(context, model.error ?? 'Belum bisa mencatat tidak jajan.');
+              }
+            },
+          ),
+        ] else if (model.claimedNoSpendToday) ...[
+          const Gap(9),
+          const KRow(
+            'Tidak jajan ✓',
+            'Streak terjaga & +2★ diterima hari ini.',
+            color: KColors.mint,
+            icon: Icon(Icons.verified_outlined, color: KColors.mint),
+          ),
+        ],
         const Gap(9),
         KRow(
           'Cek celengan',

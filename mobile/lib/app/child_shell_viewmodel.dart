@@ -9,6 +9,8 @@ class ChildShellViewModel extends StoreViewModel {
   String get name => _store.name;
   int get streak => _store.streak;
   int get stars => _store.stars;
+  int get level => _store.saverLevel.level;
+  String get levelTitle => _store.saverLevel.title;
   int get dreamCount => _store.dreams.length;
   int get completedMissions => _store.catalogMissions
       .where((mission) => _store.scores.containsKey(mission.id))

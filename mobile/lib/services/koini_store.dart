@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:koini/features/missions/mission_content.dart' as fallback;
 import 'package:koini/features/rewards/viewmodels/badge_progress.dart';
+import 'package:koini/features/rewards/viewmodels/saver_level.dart';
+import 'package:koini/models/badge.dart';
 import 'package:koini/models/mission.dart';
 
 import '../models/koini_data.dart';
@@ -25,6 +27,13 @@ class KoiniStore extends ChangeNotifier {
   int _syncEpoch = 0;
   int _pinFailures = 0;
   DateTime? _pinLockedUntil;
+  final List<KoiniBadge> _pendingBadgeCelebrations = [];
+
+  bool get hasPendingBadgeCelebration => _pendingBadgeCelebrations.isNotEmpty;
+  KoiniBadge? takePendingBadgeCelebration() => _pendingBadgeCelebrations.isEmpty
+      ? null
+      : _pendingBadgeCelebrations.removeAt(0);
+  void clearPendingBadgeCelebrations() => _pendingBadgeCelebrations.clear();
 
   DateTime get now => _clock();
   bool get hasProfile => _data.hasProfile;
@@ -54,7 +63,11 @@ class KoiniStore extends ChangeNotifier {
   List<Mission> get catalogMissions =>
       _remoteMissions.isNotEmpty ? _remoteMissions : fallback.missions;
   Map<String, int> get scores => Map.unmodifiable(_data.missionScores);
-  int get stars => scores.values.fold(0, (sum, score) => sum + 3 * score);
+  int get missionStars =>
+      scores.values.fold(0, (sum, score) => sum + 3 * score);
+  int get habitStars => _data.noSpendDays.length * 2;
+  int get stars => missionStars + habitStars;
+  SaverLevel get saverLevel => saverLevelFor(stars);
   int get streak {
     var date = dayStart(now);
     if (!_data.studyDays.contains(_dayKey(date))) {
@@ -149,6 +162,8 @@ class KoiniStore extends ChangeNotifier {
       )
       .fold(0, (sum, entry) => sum + entry.amount);
   int get remainingDailyLimit => max(0, dailyLimit - spentToday);
+  bool get claimedNoSpendToday => _data.noSpendDays.contains(isoDate(now));
+  bool get canClaimNoSpendToday => spentToday == 0 && !claimedNoSpendToday;
   int amountFor(EntryKind kind, Iterable<MoneyEntry> period) => period
       .where((entry) => entry.kind == kind)
       .fold(0, (sum, entry) => sum + entry.amount);
@@ -163,6 +178,7 @@ class KoiniStore extends ChangeNotifier {
       debugPrint('Koini local storage read: $error');
       _data = KoiniData();
     }
+    _pendingBadgeCelebrations.clear();
     notifyListeners();
     if (SupabaseConfig.pendingPasswordRecovery) return;
     await syncFromRemote().timeout(
@@ -176,6 +192,7 @@ class KoiniStore extends ChangeNotifier {
     _data = KoiniData();
     _pinFailures = 0;
     _pinLockedUntil = null;
+    _pendingBadgeCelebrations.clear();
     await storage.write(jsonEncode(_data.toJson()));
     notifyListeners();
   }
@@ -269,9 +286,13 @@ class KoiniStore extends ChangeNotifier {
             entry.value,
           );
         }
+        final wasEmpty = !_data.hasProfile;
         if (epoch != _syncEpoch) return;
         await storage.write(jsonEncode(next.toJson()));
         _data = next;
+        if (switchedAccount || wasEmpty) {
+          _pendingBadgeCelebrations.clear();
+        }
       }
       notifyListeners();
     } catch (error) {
@@ -937,6 +958,24 @@ class KoiniStore extends ChangeNotifier {
         return null;
       });
 
+  Future<String?> claimNoSpendDay() async {
+    final error = await _change((next) {
+      if (spentToday > 0) {
+        return 'Hari ini sudah ada catatan jajan.';
+      }
+      final todayKey = isoDate(now);
+      if (next.noSpendDays.contains(todayKey)) {
+        return 'Status tidak jajan hari ini sudah tercatat.';
+      }
+      next.noSpendDays.add(todayKey);
+      _study(next);
+      return null;
+    });
+    if (error != null) return error;
+    await _syncBadgesToRemote();
+    return null;
+  }
+
   Future<String?> completeMission(String id, int correct) async {
     final error = await _change((next) {
       if (correct < 0 || correct > 5) return 'Skor misi tidak valid.';
@@ -1590,12 +1629,27 @@ class KoiniStore extends ChangeNotifier {
     if (_saving) return 'Koini sedang menyimpan. Coba lagi sebentar.';
     _saving = true;
     try {
+      final beforeEarned = _data.hasProfile
+          ? {
+              for (final badge in badges(this))
+                if (badge.earned) badge.name,
+            }
+          : null;
       final next = KoiniData.fromJson(_data.toJson());
       final error = update(next);
       if (error != null) return error;
       _syncEpoch++;
       await storage.write(jsonEncode(next.toJson()));
       _data = next;
+      if (beforeEarned != null) {
+        for (final badge in badges(this)) {
+          if (badge.earned &&
+              !beforeEarned.contains(badge.name) &&
+              !_pendingBadgeCelebrations.any((b) => b.name == badge.name)) {
+            _pendingBadgeCelebrations.add(badge);
+          }
+        }
+      }
       notifyListeners();
       return null;
     } catch (error) {

@@ -16,6 +16,8 @@ class HomeViewModel extends StoreViewModel {
   int get total => _store.total;
   bool get receivedThisWeek => _store.receivedThisPeriod;
   bool get allowanceSkipped => _store.allowanceSkippedThisPeriod;
+  bool get canClaimNoSpendToday => _store.canClaimNoSpendToday;
+  bool get claimedNoSpendToday => _store.claimedNoSpendToday;
   int get pendingLeftoverJajan => _store.pendingLeftoverJajan;
   bool get tutorialDone => _store.tutorialDone;
   int balance(Jar jar) => _store.balance(jar);
@@ -31,6 +33,7 @@ class HomeViewModel extends StoreViewModel {
       submit(() => _store.receiveAllowance(customAmount: customAmount));
   Future<bool> skipAllowance() => submit(_store.skipAllowanceThisPeriod);
   Future<bool> resumeAllowance() => submit(_store.resumeAllowanceThisPeriod);
+  Future<bool> claimNoSpendDay() => submit(_store.claimNoSpendDay);
   Future<int> sweepLeftoverJajan() => _store.sweepLeftoverJajan();
   Future<void> keepLeftoverInJajan() => _store.keepLeftoverInJajan();
   Future<void> completeTutorial() => _store.completeTutorial();

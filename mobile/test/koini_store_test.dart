@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koini/core/utils/keypad_value.dart';
 import 'package:koini/core/utils/rupiah_input.dart';
 import 'package:koini/features/rewards/viewmodels/badge_progress.dart';
+import 'package:koini/features/rewards/viewmodels/saver_level.dart';
 import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_storage.dart';
 import 'package:koini/services/koini_store.dart';
@@ -638,6 +639,69 @@ void main() {
       expect(store.hasPlus, isTrue);
       expect(await store.activatePlan(Plan.yearly, '123456'), isNull);
       expect(store.hasYearly, isTrue);
+    },
+  );
+
+  test(
+    'saverLevelFor progresses cleanly through all 5 levels',
+    () {
+      expect(saverLevelFor(0).level, 1);
+      expect(saverLevelFor(0).remainingStars(0), 15);
+      expect(saverLevelFor(15).level, 2);
+      expect(saverLevelFor(40).level, 3);
+      expect(saverLevelFor(80).level, 4);
+      final max = saverLevelFor(130);
+      expect(max.level, 5);
+      expect(max.nextStars, isNull);
+      expect(max.progress(140), 1.0);
+    },
+  );
+
+  test(
+    'claimNoSpendDay awards +2 stars, preserves streak, and blocks duplicates or spend days',
+    () async {
+      expect(store.canClaimNoSpendToday, isTrue);
+      expect(await store.claimNoSpendDay(), isNull);
+      expect(store.stars, 2);
+      expect(store.streak, 1);
+      expect(store.claimedNoSpendToday, isTrue);
+      expect(store.canClaimNoSpendToday, isFalse);
+      expect(await store.claimNoSpendDay(), isNotNull);
+
+      final reloaded = KoiniStore(storage, clock: () => now);
+      await reloaded.load();
+      expect(reloaded.stars, 2);
+      expect(reloaded.claimedNoSpendToday, isTrue);
+
+      now = DateTime(2026, 11, 15);
+      await store.receiveAllowance();
+      expect(
+        await store.record(kind: EntryKind.spend, amount: 5000, note: 'Roti'),
+        isNull,
+      );
+      expect(store.canClaimNoSpendToday, isFalse);
+      expect(await store.claimNoSpendDay(), isNotNull);
+    },
+  );
+
+  test(
+    'newly unlocked badges queue once for celebration and clear on cold load',
+    () async {
+      await store.receiveAllowance();
+      store.clearPendingBadgeCelebrations();
+
+      expect(
+        await store.record(kind: EntryKind.give, amount: 5000, note: 'Infaq'),
+        isNull,
+      );
+      expect(store.hasPendingBadgeCelebration, isTrue);
+      final earned = store.takePendingBadgeCelebration();
+      expect(earned?.name, 'Dermawan cilik');
+      expect(store.hasPendingBadgeCelebration, isFalse);
+
+      final reloaded = KoiniStore(storage, clock: () => now);
+      await reloaded.load();
+      expect(reloaded.hasPendingBadgeCelebration, isFalse);
     },
   );
 }
