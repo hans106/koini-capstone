@@ -115,6 +115,9 @@ class KoiniStore extends ChangeNotifier {
   bool get receivedThisPeriod =>
       currentPeriodEntries.any((entry) => entry.kind == EntryKind.allowance);
   bool get receivedThisWeek => receivedThisPeriod;
+  String get _currentPeriodKey => isoDate(periodStart(now, allowancePeriod));
+  bool get allowanceSkippedThisPeriod =>
+      _data.skippedAllowancePeriodStart == _currentPeriodKey;
   int get spentToday => entries
       .where(
         (entry) =>
@@ -408,13 +411,44 @@ class KoiniStore extends ChangeNotifier {
     return null;
   }
 
-  Future<String?> receiveAllowance() async {
+  Future<String?> skipAllowanceThisPeriod() => _change((next) {
+    if (receivedThisPeriod) {
+      return 'Uang saku ${allowancePeriod.currentLabel} sudah tercatat.';
+    }
+    next.skippedAllowancePeriodStart = _currentPeriodKey;
+    return null;
+  });
+
+  Future<String?> resumeAllowanceThisPeriod() => _change((next) {
+    next.skippedAllowancePeriodStart = null;
+    return null;
+  });
+
+  Map<Jar, int> _scaledSplit(int targetAmount) {
+    if (allowance <= 0 || targetAmount == allowance) {
+      return Map.of(split);
+    }
+    final tabung = (split[Jar.tabung] ?? 0) * targetAmount ~/ allowance;
+    final berbagi = (split[Jar.berbagi] ?? 0) * targetAmount ~/ allowance;
+    final jajan = targetAmount - tabung - berbagi;
+    return {Jar.tabung: tabung, Jar.jajan: jajan, Jar.berbagi: berbagi};
+  }
+
+  Future<String?> receiveAllowance({int? customAmount}) async {
+    final effectiveAmount = customAmount ?? allowance;
+    if (!_validAmount(effectiveAmount)) {
+      return 'Nominal uang saku belum valid.';
+    }
+    final effectiveSplit = _scaledSplit(effectiveAmount);
+    final entryNote = customAmount != null && customAmount != allowance
+        ? 'Uang saku khusus ${allowancePeriod.label.toLowerCase()}'
+        : 'Uang saku ${allowancePeriod.label.toLowerCase()}';
     final entry = MoneyEntry(
       kind: EntryKind.allowance,
-      amount: allowance,
+      amount: effectiveAmount,
       date: now,
-      note: 'Uang saku ${allowancePeriod.label.toLowerCase()}',
-      changes: Map.unmodifiable(split),
+      note: entryNote,
+      changes: Map.unmodifiable(effectiveSplit),
     );
     MoneyEntry? allocationEntry;
     Dream? allocatedDream;
@@ -423,7 +457,8 @@ class KoiniStore extends ChangeNotifier {
         return 'Uang saku ${allowancePeriod.currentLabel} sudah tercatat.';
       }
       final primary = activeDream;
-      final tabungPortion = split[Jar.tabung] ?? 0;
+      final tabungPortion = effectiveSplit[Jar.tabung] ?? 0;
+      next.skippedAllowancePeriodStart = null;
       next.entries.add(entry);
       if (primary != null && tabungPortion > 0) {
         final rem = remaining(primary);
@@ -1066,6 +1101,34 @@ class KoiniStore extends ChangeNotifier {
     }
     await _syncBadgesToRemote();
     return null;
+  }
+
+  int get pendingLeftoverJajan {
+    if (!hasProfile) return 0;
+    final prev = previousPeriodRange(now, allowancePeriod);
+    final endKey = isoDate(prev.end);
+    if (_data.lastSweptPeriodEnd == endKey) return 0;
+    final alreadyRecorded = _data.entries.any(
+      (entry) =>
+          entry.kind == EntryKind.leftoverTransfer &&
+          isoDate(entry.date) == endKey,
+    );
+    if (alreadyRecorded) return 0;
+    final historicalLeftover = _data.entries
+        .where((entry) => !dayStart(entry.date).isAfter(prev.end))
+        .fold<int>(0, (sum, entry) => sum + (entry.changes[Jar.jajan] ?? 0));
+    final leftover = min(historicalLeftover, balance(Jar.jajan));
+    return leftover > 0 ? leftover : 0;
+  }
+
+  Future<void> keepLeftoverInJajan() async {
+    if (!hasProfile) return;
+    final prev = previousPeriodRange(now, allowancePeriod);
+    final endKey = isoDate(prev.end);
+    await _change((next) {
+      next.lastSweptPeriodEnd = endKey;
+      return null;
+    });
   }
 
   /// Idempotent leftover-jajan sweep for the just-completed allowance period.

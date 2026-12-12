@@ -453,4 +453,62 @@ void main() {
     );
     expect(store.remainingDailyLimit, 6000);
   });
+
+  test(
+    'skipAllowanceThisPeriod persists for current period and resets next period',
+    () async {
+      expect(store.allowanceSkippedThisPeriod, isFalse);
+      expect(await store.skipAllowanceThisPeriod(), isNull);
+      expect(store.allowanceSkippedThisPeriod, isTrue);
+
+      final reloaded = KoiniStore(storage, clock: () => now);
+      await reloaded.load();
+      expect(reloaded.allowanceSkippedThisPeriod, isTrue);
+
+      expect(await store.resumeAllowanceThisPeriod(), isNull);
+      expect(store.allowanceSkippedThisPeriod, isFalse);
+
+      expect(await store.skipAllowanceThisPeriod(), isNull);
+      now = DateTime(2026, 11, 16);
+      expect(store.allowanceSkippedThisPeriod, isFalse);
+    },
+  );
+
+  test(
+    'receiveAllowance supports customAmount scaling and clears skipped state',
+    () async {
+      await store.addDream('Sepeda', 1, 100000, 20000);
+      final dream = store.dreams.single;
+      expect(await store.skipAllowanceThisPeriod(), isNull);
+      expect(await store.receiveAllowance(customAmount: 30000), isNull);
+
+      expect(store.allowanceSkippedThisPeriod, isFalse);
+      expect(store.receivedThisPeriod, isTrue);
+      expect(store.balance(Jar.tabung), 12000);
+      expect(store.balance(Jar.jajan), 15000);
+      expect(store.balance(Jar.berbagi), 3000);
+      expect(store.savedFor(dream), 12000);
+      expect(await store.receiveAllowance(), isNotNull);
+    },
+  );
+
+  test(
+    'pendingLeftoverJajan can be kept in Jajan without moving to Tabung',
+    () async {
+      await store.receiveAllowance();
+      expect(
+        await store.record(kind: EntryKind.spend, amount: 10000, note: 'Roti'),
+        isNull,
+      );
+      expect(store.balance(Jar.jajan), 40000);
+
+      now = DateTime(2026, 11, 16);
+      expect(store.pendingLeftoverJajan, 40000);
+
+      await store.keepLeftoverInJajan();
+      expect(store.pendingLeftoverJajan, 0);
+      expect(store.balance(Jar.jajan), 40000);
+      expect(store.balance(Jar.tabung), 40000);
+    },
+  );
 }

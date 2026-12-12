@@ -428,6 +428,7 @@ class KoiniData {
   bool stories = false;
   bool tutorialDone = false;
   String? lastSweptPeriodEnd;
+  String? skippedAllowancePeriodStart;
   int rating = 0;
   int heldGiftMoney = 0;
   final entries = <MoneyEntry>[];
@@ -459,6 +460,7 @@ class KoiniData {
     'stories': stories,
     'tutorialDone': tutorialDone,
     'lastSweptPeriodEnd': lastSweptPeriodEnd,
+    'skippedAllowancePeriodStart': skippedAllowancePeriodStart,
     'rating': rating,
     'heldGiftMoney': heldGiftMoney,
     'entries': entries.map((entry) => entry.toJson()).toList(),
@@ -495,6 +497,7 @@ class KoiniData {
     stories = json['stories'] as bool;
     tutorialDone = json['tutorialDone'] as bool? ?? false;
     lastSweptPeriodEnd = json['lastSweptPeriodEnd'] as String?;
+    skippedAllowancePeriodStart = json['skippedAllowancePeriodStart'] as String?;
     rating = json['rating'] as int;
     heldGiftMoney = json['heldGiftMoney'] as int? ?? 0;
     entries.addAll(

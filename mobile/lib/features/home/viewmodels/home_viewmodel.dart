@@ -15,6 +15,8 @@ class HomeViewModel extends StoreViewModel {
   int get jajanAllocation => _store.split[Jar.jajan]!;
   int get total => _store.total;
   bool get receivedThisWeek => _store.receivedThisPeriod;
+  bool get allowanceSkipped => _store.allowanceSkippedThisPeriod;
+  int get pendingLeftoverJajan => _store.pendingLeftoverJajan;
   bool get tutorialDone => _store.tutorialDone;
   int balance(Jar jar) => _store.balance(jar);
   int savedFor(Dream dream) => _store.savedFor(dream);
@@ -25,7 +27,11 @@ class HomeViewModel extends StoreViewModel {
     orElse: () => _store.catalogMissions.last,
   );
 
-  Future<bool> receiveAllowance() => submit(_store.receiveAllowance);
+  Future<bool> receiveAllowance({int? customAmount}) =>
+      submit(() => _store.receiveAllowance(customAmount: customAmount));
+  Future<bool> skipAllowance() => submit(_store.skipAllowanceThisPeriod);
+  Future<bool> resumeAllowance() => submit(_store.resumeAllowanceThisPeriod);
   Future<int> sweepLeftoverJajan() => _store.sweepLeftoverJajan();
+  Future<void> keepLeftoverInJajan() => _store.keepLeftoverInJajan();
   Future<void> completeTutorial() => _store.completeTutorial();
 }

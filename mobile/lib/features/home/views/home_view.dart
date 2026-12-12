@@ -42,6 +42,38 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Future<void> _checkLeftoverJajan() async {
     if (_checkedLeftover || !mounted) return;
     _checkedLeftover = true;
+    final pending = model.pendingLeftoverJajan;
+    if (pending <= 0) return;
+    final dreamName = model.activeDream?.name;
+    final moveToSavings = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (dialog) => AlertDialog(
+        title: heading('Ada sisa jajan ${rupiah(pending)}!'),
+        content: Text(
+          'Sisa jajan periode lalu masih ${rupiah(pending)}. '
+          'Mau dimasukkan ke Tabung${dreamName != null ? ' ($dreamName)' : ''} '
+          'atau dibiarkan di toples Jajan untuk periode ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Biarkan di Jajan'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Masukkan ke Tabung'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (moveToSavings != true) {
+      await model.keepLeftoverInJajan();
+      if (mounted) note(context, 'Sisa jajan tetap di toples Jajan.');
+      return;
+    }
     final moved = await model.sweepLeftoverJajan();
     if (!mounted || moved <= 0) return;
     SfxService.celebrate();
@@ -50,6 +82,88 @@ class _HomeViewState extends ConsumerState<HomeView> {
       'Sisa jajan masuk tabungan!',
       'Hore! ${rupiah(moved)} sisa jajanmu periode lalu otomatis pindah ke toples Tabung. '
           'Jangan lupa masukkan uang tunainya ke celengan, ya!',
+    );
+  }
+
+  Future<void> _handleReceiveAllowanceTap() async {
+    final customController = TextEditingController();
+    ({String action, int? amount})? choice;
+    try {
+      choice = await showDialog<({String action, int? amount})>(
+        context: context,
+        useRootNavigator: false,
+        builder: (dialog) => AlertDialog(
+          title: heading('Uang saku sudah diterima?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${rupiah(model.allowance)} akan dicatat dan dibagi ke tiga toples. '
+                  'Jika sedang libur atau nominal berbeda, atur di bawah.',
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: customController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    hintText: 'Nominal lain (kosong = ${rupiah(model.allowance)})',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, (action: 'skip', amount: null)),
+              child: Text('Libur ${model.allowancePeriod.currentLabel}'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final rawDigits = customController.text.replaceAll(
+                  RegExp(r'[^0-9]'),
+                  '',
+                );
+                final customAmount = rawDigits.isEmpty
+                    ? null
+                    : int.tryParse(rawDigits);
+                Navigator.pop(dialog, (action: 'receive', amount: customAmount));
+              },
+              child: const Text('Catat penerimaan'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      customController.dispose();
+    }
+    if (!mounted || choice == null || model.busy) return;
+    if (choice.action == 'skip') {
+      final skipped = await model.skipAllowance();
+      if (!mounted) return;
+      note(
+        context,
+        skipped
+            ? 'Uang saku ${model.allowancePeriod.currentLabel} dilewati (mode libur).'
+            : (model.error ?? 'Gagal melewati uang saku.'),
+      );
+      return;
+    }
+    final received = await model.receiveAllowance(customAmount: choice.amount);
+    if (received) SfxService.coin();
+    if (!mounted) return;
+    note(
+      context,
+      received
+          ? 'Uang saku ${model.allowancePeriod.currentLabel} tercatat.'
+          : (model.error ?? 'Gagal mencatat uang saku.'),
     );
   }
 
@@ -220,7 +334,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           'Total tiga toples ${rupiah(model.total)}',
           align: TextAlign.center,
         ),
-        if (!model.receivedThisWeek) ...[
+        if (!model.receivedThisWeek && !model.allowanceSkipped) ...[
           const Gap(8),
           KRow(
             'Terima uang saku',
@@ -228,37 +342,23 @@ class _HomeViewState extends ConsumerState<HomeView> {
             color: KColors.gold,
             bright: true,
             icon: const Icon(Icons.payments_outlined, color: KColors.gold),
+            onTap: _handleReceiveAllowanceTap,
+          ),
+        ] else if (!model.receivedThisWeek && model.allowanceSkipped) ...[
+          const Gap(8),
+          KRow(
+            'Mode libur ${model.allowancePeriod.currentLabel}',
+            'Uang saku dilewati. Ketuk jika ternyata menerima uang saku.',
+            icon: const Icon(Icons.beach_access_outlined, color: KColors.soft),
             onTap: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                useRootNavigator: false,
-                builder: (dialog) => AlertDialog(
-                  title: heading('Uang saku sudah diterima?'),
-                  content: Text(
-                    '${rupiah(model.allowance)} akan dicatat dan dibagi ke tiga toples.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog),
-                      child: const Text('Batal'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Catat penerimaan'),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed != true || !context.mounted) return;
               if (model.busy) return;
-              final received = await model.receiveAllowance();
-              if (received) SfxService.coin();
+              final ok = await model.resumeAllowance();
               if (context.mounted) {
                 note(
                   context,
-                  received
-                      ? 'Uang saku ${model.allowancePeriod.currentLabel} tercatat.'
-                      : model.error!,
+                  ok
+                      ? 'Kartu terima uang saku ditampilkan kembali.'
+                      : (model.error ?? 'Gagal membuka kartu uang saku.'),
                 );
               }
             },
