@@ -319,6 +319,7 @@ class MoneyEntry {
     this.dreamId,
     this.category,
     this.remoteIds = const [],
+    this.pendingSync = false,
   });
 
   final EntryKind kind;
@@ -330,6 +331,9 @@ class MoneyEntry {
   final String? category;
   final List<int> remoteIds;
 
+  /// True when sending this entry to Supabase failed (e.g. offline); retried on next sync.
+  final bool pendingSync;
+
   MoneyEntry withRemoteIds(List<int> ids) => MoneyEntry(
     kind: kind,
     date: date,
@@ -339,6 +343,22 @@ class MoneyEntry {
     dreamId: dreamId,
     category: category,
     remoteIds: List.unmodifiable(ids),
+  );
+
+  MoneyEntry copyWith({
+    String? dreamId,
+    bool clearDream = false,
+    bool? pendingSync,
+  }) => MoneyEntry(
+    kind: kind,
+    date: date,
+    amount: amount,
+    note: note,
+    changes: changes,
+    dreamId: clearDream ? null : (dreamId ?? this.dreamId),
+    category: category,
+    remoteIds: remoteIds,
+    pendingSync: pendingSync ?? this.pendingSync,
   );
 
   int get net => changes.values.fold(0, (sum, amount) => sum + amount);
@@ -360,6 +380,7 @@ class MoneyEntry {
     'dreamId': dreamId,
     'category': category,
     'remoteIds': remoteIds,
+    'pendingSync': pendingSync,
   };
 
   factory MoneyEntry.fromJson(Map<String, dynamic> json) => MoneyEntry(
@@ -373,10 +394,9 @@ class MoneyEntry {
     dreamId: json['dreamId'] as String?,
     category: json['category'] as String?,
     remoteIds:
-        (json['remoteIds'] as List?)
-            ?.map((e) => (e as num).toInt())
-            .toList() ??
+        (json['remoteIds'] as List?)?.map((e) => (e as num).toInt()).toList() ??
         const [],
+    pendingSync: json['pendingSync'] as bool? ?? false,
   );
 }
 
@@ -521,7 +541,8 @@ class KoiniData {
     stories = json['stories'] as bool;
     tutorialDone = json['tutorialDone'] as bool? ?? false;
     lastSweptPeriodEnd = json['lastSweptPeriodEnd'] as String?;
-    skippedAllowancePeriodStart = json['skippedAllowancePeriodStart'] as String?;
+    skippedAllowancePeriodStart =
+        json['skippedAllowancePeriodStart'] as String?;
     rating = json['rating'] as int;
     heldGiftMoney = json['heldGiftMoney'] as int? ?? 0;
     entries.addAll(

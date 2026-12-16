@@ -94,6 +94,7 @@ class KoiniStore extends ChangeNotifier {
       pool.take(3).toList(),
     );
   }
+
   int get streak {
     var date = dayStart(now);
     if (!_data.studyDays.contains(_dayKey(date))) {
@@ -141,8 +142,7 @@ class KoiniStore extends ChangeNotifier {
   int _savedForIn(KoiniData data, Dream dream) => data.entries
       .where(
         (entry) =>
-            entry.dreamId == dream.id &&
-            entry.kind != EntryKind.dreamPurchase,
+            entry.dreamId == dream.id && entry.kind != EntryKind.dreamPurchase,
       )
       .fold(0, (sum, entry) => sum + entry.amount);
 
@@ -226,6 +226,7 @@ class KoiniStore extends ChangeNotifier {
   Future<void> syncFromRemote() async {
     final repo = remote;
     if (repo == null || !repo.isSignedIn) return;
+    await _flushPendingToRemote();
     final epoch = _syncEpoch;
     try {
       final snapshot = await repo.fetchFamilySnapshot();
@@ -277,19 +278,34 @@ class KoiniStore extends ChangeNotifier {
             next.dailyLimit = max(10000, jajanPortion).clamp(1, rupiahLimit);
           }
         }
+        // Data that never reached Supabase (offline) must survive the remote replace.
+        final unsyncedDreams = switchedAccount
+            ? const <Dream>[]
+            : [
+                for (final d in next.dreams)
+                  if (int.tryParse(d.id) == null) d,
+              ];
+        final unsyncedEntries = switchedAccount
+            ? const <MoneyEntry>[]
+            : [
+                for (final e in next.entries)
+                  if (e.pendingSync) e,
+              ];
         if (switchedAccount ||
             snapshot.dreams.isNotEmpty ||
             next.dreams.isEmpty) {
           next.dreams
             ..clear()
-            ..addAll(snapshot.dreams);
+            ..addAll(snapshot.dreams)
+            ..addAll(unsyncedDreams);
         }
         if (switchedAccount ||
             snapshot.entries.isNotEmpty ||
             next.entries.isEmpty) {
           next.entries
             ..clear()
-            ..addAll(snapshot.entries);
+            ..addAll(snapshot.entries)
+            ..addAll(unsyncedEntries);
         }
         if (switchedAccount || snapshot.piggyChecks.isNotEmpty) {
           next.piggyChecks
@@ -665,9 +681,7 @@ class KoiniStore extends ChangeNotifier {
       final idx = _findEntryIndex(next.entries, target);
       if (idx < 0) return 'Transaksi tidak ditemukan.';
       removed = next.entries.removeAt(idx);
-      final hasNegativeJar = Jar.values.any(
-        (jar) => _balanceIn(next, jar) < 0,
-      );
+      final hasNegativeJar = Jar.values.any((jar) => _balanceIn(next, jar) < 0);
       if (hasNegativeJar || _availableSavingsIn(next) < 0) {
         return 'Transaksi ini tidak bisa dihapus karena uangnya sudah dipakai transaksi lain.';
       }
@@ -746,15 +760,7 @@ class KoiniStore extends ChangeNotifier {
       for (var i = 0; i < next.entries.length; i++) {
         final e = next.entries[i];
         if (e.dreamId == dream.id) {
-          next.entries[i] = MoneyEntry(
-            kind: e.kind,
-            date: e.date,
-            amount: e.amount,
-            note: e.note,
-            changes: e.changes,
-            category: e.category,
-            remoteIds: e.remoteIds,
-          );
+          next.entries[i] = e.copyWith(clearDream: true);
         }
       }
       return null;
@@ -920,53 +926,7 @@ class KoiniStore extends ChangeNotifier {
       return null;
     });
     if (error != null) return error;
-    final repo = remote;
-    final id = _data.anakId;
-    if (repo != null && repo.isSignedIn && id != null) {
-      try {
-        final dbDreamId = await repo.insertDream(
-          anakId: id,
-          name: name,
-          imageIndex: image,
-          target: target,
-          isPrimary: isPrimary,
-        );
-        if (dbDreamId != null) {
-          final remoteId = '$dbDreamId';
-          await _change((next) {
-            final idx = next.dreams.indexWhere((d) => d.id == localId);
-            if (idx >= 0) {
-              final old = next.dreams[idx];
-              next.dreams[idx] = Dream(
-                id: remoteId,
-                name: old.name,
-                image: old.image,
-                target: old.target,
-                weekly: old.weekly,
-                deadline: old.deadline,
-              );
-            }
-            for (var i = 0; i < next.entries.length; i++) {
-              final e = next.entries[i];
-              if (e.dreamId == localId) {
-                next.entries[i] = MoneyEntry(
-                  kind: e.kind,
-                  date: e.date,
-                  amount: e.amount,
-                  note: e.note,
-                  changes: e.changes,
-                  dreamId: remoteId,
-                  category: e.category,
-                );
-              }
-            }
-            return null;
-          });
-        }
-      } catch (e) {
-        debugPrint('Koini dream remote sync: $e');
-      }
-    }
+    await _uploadDream(localId, isPrimary: isPrimary);
     await _syncBadgesToRemote();
     return null;
   }
@@ -1616,22 +1576,92 @@ class KoiniStore extends ChangeNotifier {
     return -1;
   }
 
-  Future<void> _syncEntryToRemote(MoneyEntry entry) async {
+  /// Returns false when Supabase could not be reached; the entry then stays
+  /// in local storage as pendingSync and is retried by [syncFromRemote].
+  Future<bool> _syncEntryToRemote(MoneyEntry entry) async {
     final repo = remote;
     final id = _data.anakId;
-    if (repo == null || !repo.isSignedIn || id == null) return;
+    if (repo == null || !repo.isSignedIn || id == null) return true;
+    var ids = const <int>[];
+    var sent = true;
     try {
-      final ids = await repo.insertEntry(anakId: id, entry: entry);
-      if (ids.isEmpty) return;
+      ids = await repo.insertEntry(anakId: id, entry: entry);
+    } catch (e) {
+      debugPrint('Koini entry remote sync: $e');
+      sent = false;
+    }
+    if (sent && ids.isEmpty && !entry.pendingSync) return true;
+    await _change((next) {
+      final idx = _findEntryIndex(next.entries, entry);
+      if (idx >= 0) {
+        next.entries[idx] = sent
+            ? next.entries[idx].withRemoteIds(ids)
+            : next.entries[idx].copyWith(pendingSync: true);
+      }
+      return null;
+    });
+    return sent;
+  }
+
+  /// Sends a dream created on this phone to Supabase and swaps its local id
+  /// for the database id. A dream whose id is not a number never reached Supabase.
+  Future<bool> _uploadDream(String localId, {required bool isPrimary}) async {
+    final repo = remote;
+    final childId = _data.anakId;
+    final dream = _data.dreams.where((d) => d.id == localId).firstOrNull;
+    if (repo == null || !repo.isSignedIn || childId == null || dream == null) {
+      return false;
+    }
+    try {
+      final dbDreamId = await repo.insertDream(
+        anakId: childId,
+        name: dream.name,
+        imageIndex: dream.image,
+        target: dream.target,
+        isPrimary: isPrimary,
+      );
+      if (dbDreamId == null) return false;
+      final remoteId = '$dbDreamId';
       await _change((next) {
-        final idx = _findEntryIndex(next.entries, entry);
+        final idx = next.dreams.indexWhere((d) => d.id == localId);
         if (idx >= 0) {
-          next.entries[idx] = next.entries[idx].withRemoteIds(ids);
+          final old = next.dreams[idx];
+          next.dreams[idx] = Dream(
+            id: remoteId,
+            name: old.name,
+            image: old.image,
+            target: old.target,
+            weekly: old.weekly,
+            deadline: old.deadline,
+          );
+        }
+        for (var i = 0; i < next.entries.length; i++) {
+          if (next.entries[i].dreamId == localId) {
+            next.entries[i] = next.entries[i].copyWith(dreamId: remoteId);
+          }
         }
         return null;
       });
+      return true;
     } catch (e) {
-      debugPrint('Koini entry remote sync: $e');
+      debugPrint('Koini dream remote sync: $e');
+      return false;
+    }
+  }
+
+  /// Retries dreams and entries saved while offline. Dreams go first so the
+  /// entries that point at them get the database id.
+  // shortcut: if Supabase saved a row but the reply was lost, the retry adds it
+  // twice; upgrade to a client-generated id column if that shows up in beta.
+  Future<void> _flushPendingToRemote() async {
+    for (final dream in [..._data.dreams]) {
+      if (int.tryParse(dream.id) != null) continue;
+      final isPrimary = _data.dreams.first.id == dream.id;
+      if (!await _uploadDream(dream.id, isPrimary: isPrimary)) return;
+    }
+    for (var i = 0; i < _data.entries.length; i++) {
+      final entry = _data.entries[i];
+      if (entry.pendingSync && !await _syncEntryToRemote(entry)) return;
     }
   }
 

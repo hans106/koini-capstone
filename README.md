@@ -47,7 +47,7 @@ Dari survei 12 orang tua (9 responden dengan anak di usia target 6–12 tahun):
 ## Kualitas & pengujian
 
 - `flutter analyze`: **0 isu**
-- `flutter test`: **111/111 unit & widget tests lulus**
+- `flutter test`: **112/112 unit & widget tests lulus**
 - Pengujian end-to-end 14 tabel Supabase, isolasi RLS antar akun keluarga, serta build rilis Android & Web.
 
 ## Struktur repo
