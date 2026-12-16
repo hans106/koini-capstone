@@ -81,7 +81,7 @@ class _MissionMapViewState extends ConsumerState<MissionMapView> {
                       store: store,
                       locked: stop.locked,
                       current: stop.current,
-                      reversed: index.isOdd,
+                      shifted: index.isOdd,
                     ),
                   ),
               ],

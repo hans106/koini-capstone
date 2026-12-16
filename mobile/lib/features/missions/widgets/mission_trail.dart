@@ -12,13 +12,13 @@ class MissionStop extends StatelessWidget {
     required this.store,
     required this.locked,
     required this.current,
-    required this.reversed,
+    required this.shifted,
   });
   final Mission mission;
   final KoiniStore store;
   final bool locked;
   final bool current;
-  final bool reversed;
+  final bool shifted;
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +38,7 @@ class MissionStop extends StatelessWidget {
     );
     final label = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: reversed
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         heading(
           mission.name,
@@ -77,11 +75,10 @@ class MissionStop extends StatelessWidget {
             ),
       child: Row(
         children: [
-          if (!reversed) star,
-          const SizedBox(width: 6),
+          SizedBox(width: shifted ? MissionTrail.shift : 0),
+          star,
+          const SizedBox(width: 12),
           Expanded(child: label),
-          const SizedBox(width: 6),
-          if (reversed) star,
         ],
       ),
     );
@@ -93,12 +90,15 @@ class MissionTrail extends CustomPainter {
   final int progress;
   final int count;
 
+  /// Horizontal offset of every other star; keeps the trail in the left gutter.
+  static const shift = 44.0;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (count < 2) return;
     for (var i = 1; i < count; i++) {
-      final start = i.isOdd ? 26.0 : size.width - 26;
-      final end = i.isOdd ? size.width - 26 : 26.0;
+      final start = i.isOdd ? 27.0 : 27 + shift;
+      final end = i.isOdd ? 27 + shift : 27.0;
       final top = size.height * (i - .5) / count;
       final bottom = size.height * (i + .5) / count;
       final segment = Path()

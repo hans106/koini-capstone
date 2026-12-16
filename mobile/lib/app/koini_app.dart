@@ -31,6 +31,8 @@ class _App extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
     title: 'Koini',
     debugShowCheckedModeBanner: false,
+    // Android's stretch overscroll squashes text and cuts the sky background.
+    scrollBehavior: const MaterialScrollBehavior().copyWith(overscroll: false),
     theme: koiniTheme(),
     routerConfig: ref.watch(routerProvider),
     builder: (context, child) {
