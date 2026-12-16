@@ -24,8 +24,10 @@ class _JarSplitEditorState extends State<JarSplitEditor> {
   late Map<Jar, int> values = Map.of(widget.initial);
   int get remainder =>
       widget.amount - values.values.fold(0, (sum, value) => sum + value);
-  int get increment => widget.amount >= 100000
+  int get increment => widget.amount >= 500000
       ? 10000
+      : widget.amount >= 50000
+      ? 5000
       : widget.amount >= 10000
       ? 1000
       : 100;

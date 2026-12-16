@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:koini/features/jars/widgets/jar_split_editor.dart';
 import 'package:koini/features/home/widgets/first_time_guide.dart';
 import 'package:koini/features/auth/views/login_view.dart';
 import 'package:koini/features/auth/views/sign_up_view.dart';
@@ -179,6 +180,26 @@ void main() {
     await tester.pumpAndSettle();
     await press(tester, 'Impian');
     expect(find.text('Impian kamu'), findsOneWidget);
+  });
+
+  testWidgets('Rp100.000 allowance splits in Rp5.000 steps', (tester) async {
+    Map<Jar, int>? split;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: JarSplitEditor(
+              amount: 100000,
+              initial: const {Jar.tabung: 0, Jar.jajan: 90000, Jar.berbagi: 0},
+              onChanged: (value) => split = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Tambah Tabung'));
+    await tester.pump();
+    expect(split?[Jar.tabung], 5000);
   });
 
   testWidgets('finishing the guide runs onFinish, skipping does not', (
