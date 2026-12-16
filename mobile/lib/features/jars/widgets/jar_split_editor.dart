@@ -78,28 +78,30 @@ class _JarSplitEditorState extends State<JarSplitEditor> {
                 tooltip: 'Kurangi ${jar.label}',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 36,
-                  height: 36,
+                  width: 34,
+                  height: 34,
                 ),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 icon: const Icon(Icons.remove, size: 16),
               ),
+              const SizedBox(width: 6),
               SizedBox(
-                width: 70,
+                width: 62,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: heading(rupiah(values[jar]!), size: 15),
                 ),
               ),
+              const SizedBox(width: 6),
               IconButton.filledTonal(
                 onPressed: remainder == 0 ? null : () => change(jar, increment),
                 tooltip: 'Tambah ${jar.label}',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 36,
-                  height: 36,
+                  width: 34,
+                  height: 34,
                 ),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

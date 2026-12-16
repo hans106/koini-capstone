@@ -240,6 +240,7 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         ),
       );
     }
+
     return KPage(
       title: dream.name,
       footer: KButton(
@@ -328,22 +329,25 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         ],
         const Gap(15),
         heading('Jejak langkahmu', size: 18),
-        const Gap(6),
+        const Gap(8),
         Row(
           children: [
             for (final milestone in const [10, 25, 50]) ...[
-              if (milestone != 10) const SizedBox(width: 6),
+              if (milestone != 10) const SizedBox(width: 8),
               milestoneTile(milestone),
             ],
           ],
         ),
-        const Gap(6),
+        const Gap(8),
         Row(
           children: [
             for (final milestone in const [75, 100]) ...[
-              if (milestone != 75) const SizedBox(width: 6),
+              if (milestone != 75) const SizedBox(width: 8),
               milestoneTile(milestone),
             ],
+            // Empty third slot keeps 75%/100% the same width as the row above.
+            const SizedBox(width: 8),
+            const Expanded(child: SizedBox()),
           ],
         ),
         const Gap(),

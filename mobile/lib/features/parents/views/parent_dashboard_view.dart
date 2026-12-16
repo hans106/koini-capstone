@@ -47,14 +47,12 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           KButton(
-            'Keluar ke profil anak',
-            secondary: true,
-            onTap: () => Navigator.pop(context),
-          ),
-          const Gap(10),
-          KButton(
             'Detail perkembangan',
             onTap: () => openPage(context, KRoute.parentReport),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keluar ke profil anak'),
           ),
         ],
       ),
@@ -73,40 +71,28 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               caption('Tabungan minggu ini'),
-              Row(
-                children: [
-                  Expanded(
-                    child: heading(
-                      rupiah(saved),
-                      size: 27,
-                      color: KColors.mint,
-                    ),
-                  ),
-                  Flexible(
-                    child: caption(
-                      '${change > 0 ? '+' : ''}${rupiah(change)} dari minggu lalu',
-                    ),
-                  ),
-                ],
+              heading(rupiah(saved), size: 27, color: KColors.mint),
+              caption(
+                '${change > 0 ? '+' : ''}${rupiah(change)} dari minggu lalu',
               ),
               caption('Catatan tabungan anak.'),
             ],
           ),
         ),
-        const Gap(9),
+        const Gap(),
         if (dream != null) ...[
           DreamReport(
             dream: dream,
             saved: model.savedFor(dream),
             progress: model.progress(dream),
           ),
-          const Gap(9),
+          const Gap(),
         ] else ...[
           const KCallout(
             'Belum ada impian',
             'Progres impian anak akan muncul di sini.',
           ),
-          const Gap(9),
+          const Gap(),
         ],
         Row(
           children: [
@@ -127,14 +113,14 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
             ),
           ],
         ),
-        const Gap(9),
+        const Gap(),
         KRow(
           'Koini Plus',
           'Pilih paket pendampingan · ${model.plan.label}',
           color: KColors.gold,
           onTap: () => showPlus(context),
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Tantangan Hadiah',
           'Buat tantangan & konfirmasi hadiah · Koini Plus',
@@ -151,7 +137,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
             }
           },
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Bonus Tabungan',
           'Janji bonus untuk menjaga tabungan · Koini Plus',
@@ -168,7 +154,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
             }
           },
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Rapor bulanan',
           'Ringkasan belajar sebulan · Plus',
@@ -179,13 +165,13 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
             feature: 'Rapor Bulanan',
           ),
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Setelan orang tua',
           'Uang saku dan PIN',
           onTap: () => openPage(context, KRoute.parentSettings),
         ),
-        const Gap(9),
+        const Gap(),
         PeriodChart(title: 'Pemakaian minggu ini', buckets: model.buckets),
       ],
     );

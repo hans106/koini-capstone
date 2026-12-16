@@ -207,8 +207,10 @@ class KRow extends StatelessWidget {
         if (trailing != null) ...[
           const SizedBox(width: 8),
           trailing!,
-        ] else if (onTap != null)
+        ] else if (onTap != null) ...[
+          const SizedBox(width: 8),
           const Icon(Icons.chevron_right_rounded, color: KColors.gold),
+        ],
       ],
     ),
   );

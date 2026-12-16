@@ -157,7 +157,7 @@ class _ChildShellState extends ConsumerState<ChildShell> {
       'Profil kamu',
     ][index];
     final subtitle = [
-      'Lv.${model.level} ${model.levelTitle} · Rencana uang sakumu hari ini.',
+      'Lv.${model.level} ${model.levelTitle}',
       '${model.dreamCount} impian sedang ditabung.',
       '',
       '${model.completedMissions} dari ${model.missionCount} misi',
@@ -213,9 +213,10 @@ class _ChildShellState extends ConsumerState<ChildShell> {
                                   child: Mascot(size: 32),
                                 ),
                               ),
-                              const SizedBox(width: 7),
+                              const SizedBox(width: 8),
                             ],
                             Expanded(child: heading(title, size: 26)),
+                            if (index == 0) const SizedBox(width: 8),
                             if (index == 0) ...[
                               Pill(
                                 '${model.streak} hari',
@@ -223,7 +224,7 @@ class _ChildShellState extends ConsumerState<ChildShell> {
                                 color: KColors.peach,
                                 onTap: () => select(4),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 8),
                             ],
                             if (index == 0 || index == 3)
                               Pill(
@@ -239,6 +240,7 @@ class _ChildShellState extends ConsumerState<ChildShell> {
                               ),
                           ],
                         ),
+                        if (subtitle.isNotEmpty) const Gap(4),
                         if (subtitle.isNotEmpty)
                           Text(
                             subtitle,

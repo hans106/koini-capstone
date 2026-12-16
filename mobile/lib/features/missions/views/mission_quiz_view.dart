@@ -90,7 +90,7 @@ class _MissionQuizViewState extends ConsumerState<MissionQuizView> {
     return KPage(
       leading: const KBack(),
       trailing: SizedBox(
-        width: 218,
+        width: 200,
         child: Row(
           children: [
             for (var i = 0; i < quiz.questionCount; i++)

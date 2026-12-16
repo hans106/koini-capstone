@@ -47,24 +47,31 @@ class Totals extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Stat('Masuk', rupiah(totals.income), border: KColors.gold),
+          child: Stat(
+            'Masuk',
+            rupiah(totals.income),
+            border: KColors.gold,
+            size: 16,
+          ),
         ),
-        const SizedBox(width: 7),
+        const SizedBox(width: 8),
         Expanded(
           child: Stat(
             'Keluar',
             rupiah(totals.expense),
             color: KColors.peach,
             border: KColors.peach,
+            size: 16,
           ),
         ),
-        const SizedBox(width: 7),
+        const SizedBox(width: 8),
         Expanded(
           child: Stat(
             'Ditabung',
             rupiah(totals.saved),
             color: KColors.mint,
             border: KColors.mint,
+            size: 16,
           ),
         ),
       ],

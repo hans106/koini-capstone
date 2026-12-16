@@ -68,7 +68,7 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             Expanded(child: Stat('Poin belajar', '${model.stars} bintang')),
           ],
         ),
-        const Gap(6),
+        const Gap(),
         KCard(
           bright: true,
           border: KColors.gold,
@@ -98,7 +98,7 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             ],
           ),
         ),
-        const Gap(6),
+        const Gap(),
         KCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,19 +133,19 @@ class _ProfileViewState extends ConsumerState<ProfileView> {
             ],
           ),
         ),
-        const Gap(6),
+        const Gap(),
         KRow(
           'Galeri lencana',
           'Lihat pencapaian dan tantangan baru',
           onTap: gallery,
         ),
-        const Gap(6),
+        const Gap(),
         KRow(
           'Panduan Koini',
           'Lihat lagi cara pakai Koini (4 langkah)',
           onTap: () => showFirstTimeGuide(context),
         ),
-        const Gap(6),
+        const Gap(),
         KRow(
           'Akses orang tua',
           'Serahkan HP ke Ayah/Bunda',

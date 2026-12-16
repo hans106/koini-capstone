@@ -126,7 +126,6 @@ class _ParentPinViewState extends ConsumerState<ParentPinView> {
 
     return KPage(
       title: widget.title,
-      footer: KButton(widget.buttonLabel, onTap: model.busy ? null : submit),
       children: [
         KCard(
           bright: true,
@@ -148,13 +147,17 @@ class _ParentPinViewState extends ConsumerState<ParentPinView> {
         ),
         const Gap(),
         Keypad(pin: true, onDigit: model.enterDigit),
-        if (widget.recovery)
+        const Gap(24),
+        KButton(widget.buttonLabel, onTap: model.busy ? null : submit),
+        if (widget.recovery) ...[
+          const Gap(8),
           Center(
             child: TextButton(
               onPressed: _openForgotPinDialog,
               child: const Text('Lupa PIN?'),
             ),
           ),
+        ],
       ],
     );
   }

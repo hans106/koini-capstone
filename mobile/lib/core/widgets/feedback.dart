@@ -18,11 +18,13 @@ class Stat extends StatelessWidget {
     super.key,
     this.color = KColors.gold,
     this.border,
+    this.size = 22,
   });
   final String label;
   final String value;
   final Color color;
   final Color? border;
+  final double size;
 
   @override
   Widget build(BuildContext context) => KCard(
@@ -37,7 +39,7 @@ class Stat extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: heading(value, size: 22, color: color),
+          child: heading(value, size: size, color: color),
         ),
       ],
     ),

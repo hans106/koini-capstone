@@ -68,6 +68,66 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
     final isLive = model.isLiveBackend;
     final signUp = widget.signUp;
 
+    final actions = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isLive) ...[
+          if (SupabaseConfig.hasGoogleClientId && !kIsWeb) ...[
+            KButton(
+              signUp ? 'Daftar dengan Google' : 'Masuk dengan Google',
+              white: true,
+              onTap: state.busy
+                  ? null
+                  : () async {
+                      await model.signInWithGoogle();
+                      if (context.mounted &&
+                          ref.read(authViewModelProvider).signedIn) {
+                        continueAfterDemoAuth(context);
+                      }
+                    },
+            ),
+            const Gap(8),
+          ],
+          KButton(
+            signUp ? 'Daftar dengan Email' : 'Masuk dengan Email',
+            secondary: SupabaseConfig.hasGoogleClientId && !kIsWeb,
+            white: !SupabaseConfig.hasGoogleClientId || kIsWeb,
+            onTap: state.busy ? null : () => _submitEmail(model),
+          ),
+        ] else
+          KButton(
+            signUp ? 'Daftar dalam mode demo' : 'Masuk dalam mode demo',
+            white: true,
+            onTap: state.busy
+                ? null
+                : () async {
+                    await (signUp ? model.signUp() : model.signIn());
+                    if (context.mounted &&
+                        ref.read(authViewModelProvider).signedIn) {
+                      continueAfterDemoAuth(context);
+                    }
+                  },
+          ),
+        const Gap(4),
+        TextButton(
+          onPressed: state.busy
+              ? null
+              : () {
+                  model.clearError();
+                  if (signUp) {
+                    returnToLogin(context);
+                  } else {
+                    openPage(context, KRoute.signUp);
+                  }
+                },
+          child: Text(
+            signUp ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar',
+          ),
+        ),
+      ],
+    );
+
     return KPage(
       leading: signUp
           ? KBack(
@@ -78,70 +138,20 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
             )
           : null,
       back: signUp,
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (isLive) ...[
-            if (SupabaseConfig.hasGoogleClientId && !kIsWeb) ...[
-              KButton(
-                signUp ? 'Daftar dengan Google' : 'Masuk dengan Google',
-                white: true,
-                onTap: state.busy
-                    ? null
-                    : () async {
-                        await model.signInWithGoogle();
-                        if (context.mounted &&
-                            ref.read(authViewModelProvider).signedIn) {
-                          continueAfterDemoAuth(context);
-                        }
-                      },
-              ),
-              const Gap(8),
-            ],
-            KButton(
-              signUp ? 'Daftar dengan Email' : 'Masuk dengan Email',
-              secondary: SupabaseConfig.hasGoogleClientId && !kIsWeb,
-              white: !SupabaseConfig.hasGoogleClientId || kIsWeb,
-              onTap: state.busy ? null : () => _submitEmail(model),
-            ),
-          ] else
-            KButton(
-              signUp ? 'Daftar dalam mode demo' : 'Masuk dalam mode demo',
-              white: true,
-              onTap: state.busy
-                  ? null
-                  : () async {
-                      await (signUp ? model.signUp() : model.signIn());
-                      if (context.mounted &&
-                          ref.read(authViewModelProvider).signedIn) {
-                        continueAfterDemoAuth(context);
-                      }
-                    },
-            ),
-          const Gap(4),
-          TextButton(
-            onPressed: state.busy
-                ? null
-                : () {
-                    model.clearError();
-                    if (signUp) {
-                      returnToLogin(context);
-                    } else {
-                      openPage(context, KRoute.signUp);
-                    }
-                  },
-            child: Text(
-              signUp ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar',
-            ),
-          ),
-        ],
-      ),
+      // Long sign-up form keeps the buttons pinned; short login lets them follow the content.
+      footer: signUp ? actions : null,
       children: [
-        const Align(alignment: Alignment.centerRight, child: Mascot(size: 96)),
-        heading(
-          signUp ? 'Daftar untuk Ayah/Bunda' : 'Untuk Ayah/Bunda',
-          size: 28,
+        Row(
+          children: [
+            Expanded(
+              child: heading(
+                signUp ? 'Daftar untuk Ayah/Bunda' : 'Untuk Ayah/Bunda',
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Mascot(size: 64),
+          ],
         ),
         const Gap(6),
         Text(
@@ -221,6 +231,7 @@ class _AccountEntryState extends ConsumerState<AccountEntry> {
                 ),
             ],
           ),
+        if (!signUp) ...[const Gap(24), actions],
       ],
     );
   }

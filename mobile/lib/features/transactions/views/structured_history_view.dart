@@ -51,27 +51,30 @@ class _StructuredHistoryViewState extends ConsumerState<StructuredHistoryView> {
               onTap: () => openPage(context, KRoute.transaction),
             ),
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            Pill(
-              'Semua',
-              selected: filter == null,
-              onTap: () => model.select(null),
-            ),
-            for (final kind in [
-              EntryKind.spend,
-              EntryKind.save,
-              EntryKind.give,
-              EntryKind.income,
-            ])
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
               Pill(
-                kind.label,
-                selected: filter == kind,
-                onTap: () => model.select(kind),
+                'Semua',
+                selected: filter == null,
+                onTap: () => model.select(null),
               ),
-          ],
+              for (final kind in [
+                EntryKind.spend,
+                EntryKind.save,
+                EntryKind.give,
+                EntryKind.income,
+              ]) ...[
+                const SizedBox(width: 8),
+                Pill(
+                  kind.label,
+                  selected: filter == kind,
+                  onTap: () => model.select(kind),
+                ),
+              ],
+            ],
+          ),
         ),
         const Gap(),
         Totals(model.totals),

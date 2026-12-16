@@ -103,12 +103,12 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 7,
+    width: 9,
     height: height > 0 && height < 3 ? 3 : height,
     margin: const EdgeInsets.symmetric(horizontal: 1),
     decoration: BoxDecoration(
       color: color,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
     ),
   );
 }

@@ -43,7 +43,6 @@ class _ParentSettingsViewState extends ConsumerState<ParentSettingsView> {
     return KPage(
       title: 'Setelan orang tua',
       subtitle: 'Dikelola oleh Ayah/Bunda',
-      footer: KButton('Simpan setelan', onTap: form.busy ? null : save),
       children: [
         KRow(
           'Uang saku',
@@ -86,19 +85,19 @@ class _ParentSettingsViewState extends ConsumerState<ParentSettingsView> {
             ),
           ),
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Ganti PIN',
           'PIN orang tua 6 digit',
           onTap: () => openPage(context, KRoute.changePin),
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Koini Plus',
           'Kelola pilihan pendampingan',
           onTap: () => showPlus(context),
         ),
-        const Gap(7),
+        const Gap(),
         KRow(
           'Beri nilai Koini',
           form.rating == 0
@@ -106,6 +105,8 @@ class _ParentSettingsViewState extends ConsumerState<ParentSettingsView> {
               : '${form.rating}/5 bintang',
           onTap: () => rate(context, store),
         ),
+        const Gap(24),
+        KButton('Simpan setelan', onTap: form.busy ? null : save),
       ],
     );
   }

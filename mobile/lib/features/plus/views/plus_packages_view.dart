@@ -349,7 +349,7 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
       ],
       const Gap(),
       heading('Pilih paket', size: 18),
-      const Gap(6),
+      const Gap(8),
       for (final plan in Plan.values) ...[
         KCard(
           border: plan == model.selected ? KColors.gold : null,
@@ -376,19 +376,23 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: heading(
-                  plan.price,
-                  size: 16,
-                  align: TextAlign.end,
-                  color: plan == Plan.free ? KColors.mint : KColors.gold,
-                ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  heading(
+                    plan.price.split('/').first,
+                    size: 16,
+                    color: plan == Plan.free ? KColors.mint : KColors.gold,
+                  ),
+                  if (plan.price.contains('/'))
+                    caption('/${plan.price.split('/').last}'),
+                ],
               ),
             ],
           ),
         ),
-        const Gap(7),
+        const Gap(),
       ],
       KCard(
         child: Column(
