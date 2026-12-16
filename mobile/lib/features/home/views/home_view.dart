@@ -192,8 +192,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
             'Baru pertama kali buka? Ketuk untuk melihat cara pakai.',
             color: KColors.gold,
             icon: const Icon(Icons.auto_awesome, color: KColors.gold),
-            onTap: () =>
-                showFirstTimeGuide(context, onComplete: model.completeTutorial),
+            onTap: () => showFirstTimeGuide(
+              context,
+              onComplete: model.completeTutorial,
+              onFinish: dream == null
+                  ? () => openPage(context, KRoute.createDream)
+                  : null,
+            ),
           ),
           const Gap(10),
         ],

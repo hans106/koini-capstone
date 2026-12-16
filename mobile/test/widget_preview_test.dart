@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:koini/features/home/widgets/first_time_guide.dart';
 import 'package:koini/features/auth/views/login_view.dart';
 import 'package:koini/features/auth/views/sign_up_view.dart';
 import 'package:koini/features/dreams/views/create_dream_view.dart';
@@ -178,6 +179,41 @@ void main() {
     await tester.pumpAndSettle();
     await press(tester, 'Impian');
     expect(find.text('Impian kamu'), findsOneWidget);
+  });
+
+  testWidgets('finishing the guide runs onFinish, skipping does not', (
+    tester,
+  ) async {
+    var completed = 0;
+    var finished = 0;
+    Future<void> open() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showFirstTimeGuide(
+                context,
+                onComplete: () => completed++,
+                onFinish: () => finished++,
+              ),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      );
+      await press(tester, 'buka');
+    }
+
+    await open();
+    await press(tester, 'Lewati');
+    expect((completed, finished), (1, 0));
+
+    await open();
+    for (var i = 0; i < 3; i++) {
+      await press(tester, 'Langkah berikutnya');
+    }
+    await press(tester, 'Buat impian pertamaku');
+    expect((completed, finished), (2, 1));
   });
 
   testWidgets('transaction preview validates funds and refreshes the ledger', (

@@ -33,9 +33,16 @@ const _steps = [
 ];
 
 class FirstTimeGuideCard extends StatefulWidget {
-  const FirstTimeGuideCard({super.key, required this.onComplete});
+  const FirstTimeGuideCard({
+    super.key,
+    required this.onComplete,
+    this.onFinish,
+  });
 
   final VoidCallback onComplete;
+
+  /// Runs instead of [onComplete] when the last step is finished (not skipped).
+  final VoidCallback? onFinish;
 
   @override
   State<FirstTimeGuideCard> createState() => _FirstTimeGuideCardState();
@@ -87,10 +94,14 @@ class _FirstTimeGuideCardState extends State<FirstTimeGuideCard> {
               ],
               Expanded(
                 child: KButton(
-                  isLast ? 'Selesai panduan' : 'Langkah berikutnya',
+                  !isLast
+                      ? 'Langkah berikutnya'
+                      : widget.onFinish == null
+                      ? 'Selesai panduan'
+                      : 'Buat impian pertamaku',
                   small: true,
                   onTap: isLast
-                      ? widget.onComplete
+                      ? widget.onFinish ?? widget.onComplete
                       : () => setState(() => _index++),
                 ),
               ),
@@ -105,6 +116,7 @@ class _FirstTimeGuideCardState extends State<FirstTimeGuideCard> {
 Future<void> showFirstTimeGuide(
   BuildContext context, {
   VoidCallback? onComplete,
+  VoidCallback? onFinish,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -117,6 +129,13 @@ Future<void> showFirstTimeGuide(
           Navigator.pop(sheetContext);
           onComplete?.call();
         },
+        onFinish: onFinish == null
+            ? null
+            : () {
+                Navigator.pop(sheetContext);
+                onComplete?.call();
+                onFinish();
+              },
       ),
     ),
   ),
