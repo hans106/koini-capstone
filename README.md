@@ -6,7 +6,7 @@ Aplikasi Android dan Web yang membantu anak usia **6–12 tahun** belajar mengat
 
 Proyek Capstone mata kuliah **Digital Entrepreneurship Product Development (DEPD)**, Informatika, Universitas Ciputra, Semester 5 (2026) — **Tim Sharpener**.
 
-> Koini hanya **mencatat dan mengajarkan**. Uangnya tetap tunai (di celengan atau dipegang orang tua) — tidak ada penyimpanan uang sungguhan, rekening bank, atau dompet digital. Pembayaran Koini Plus pada tahap MVP menggunakan **Midtrans Snap Sandbox** (uang uji coba) dan simulasi.
+> Koini hanya **mencatat dan mengajarkan**. Uang tetap tunai (di celengan atau dipegang orang tua) — tidak ada penyimpanan uang sungguhan, rekening bank, atau dompet digital. Pembayaran Koini Plus pada tahap MVP menggunakan **Midtrans Snap Sandbox** (uang uji coba melalui Simulator Midtrans).
 
 ## Masalah yang diselesaikan
 
@@ -19,14 +19,14 @@ Dari survei 12 orang tua (9 responden dengan anak di usia target 6–12 tahun):
 
 - **Identitas & maskot baru:** maskot koin emas dan ikon aplikasi baru di Android dan Web.
 - **Masuk, pemulihan akun & pengaturan awal:** login orang tua (Google Sign-In / email lewat Supabase Auth), alur **Lupa Kata Sandi** (`/atur-ulang-sandi`), persetujuan data anak (UU PDP), PIN orang tua 6 angka (disimpan lokal ter-hash SHA-256 + salt di perangkat) beserta alur **Lupa PIN**, profil anak, dan pengaturan uang saku dengan pengisian awal 3 toples otomatis.
-- **Tiga toples & periode uang saku:** Tabung, Jajan, Berbagi dengan pilihan periode **harian, mingguan, atau bulanan**. Saldo dihitung otomatis dari catatan.
+- **Tiga toples & periode uang saku:** Tabung, Jajan, Berbagi dengan pilihan periode **harian, mingguan, atau bulanan**, mode jeda liburan (lewati / aktifkan kembali periode), penerimaan nominal khusus, serta konfirmasi pemindahan sisa Jajan ke Tabung. Saldo dihitung otomatis dari catatan.
 - **Sisa jajan otomatis ke tabungan:** di akhir periode, sisa toples Jajan dipindahkan otomatis ke toples Tabung melalui fungsi database (`sisa_jajan`) yang idempoten, lengkap dengan pengingat memasukkan uang tunai ke celengan.
-- **Catat uang & Cek Celengan:** catat jajan, menabung ke impian, berbagi, dan uang masuk di luar uang saku, serta layar **Cek Celengan** untuk mencocokkan uang tunai fisik dengan catatan aplikasi.
-- **Rasi Impianku:** impian utama terisi otomatis dari tabungan, progres digambar sebagai rasi bintang, disertai perkiraan waktu tercapai otomatis dan pembaruan status `tercapai`.
-- **Misi cerita (50 soal kuis literasi keuangan OJK):** 5 topik (*butuh atau mau, menabung bertahap, mengatur jajan, menahan keinginan, promo*) × 2 level (10 misi × 5 soal), disertai penjelasan benar/salah, efek suara (SFX) umpan balik, bintang, streak, dan galeri **9 lencana** tersinkron ke `lencana_anak`.
+- **Catat uang, Tidak Jajan & Cek Celengan:** format titik ribuan otomatis (`100.000`), catat jajan dengan indikator batas jajan harian, menabung langsung ke impian utama, berbagi, uang masuk di luar uang saku, tombol cepat **Tidak jajan** (`+2 bintang` + streak harian), hapus transaksi di riwayat, serta layar **Cek Celengan** dengan penyesuaian selisih 1 ketuk.
+- **Rasi Impianku:** impian utama terisi otomatis dari porsi Tabung, pengelolaan impian lengkap (ubah, hapus, atur Impian Utama, tandai `tercapai`), progres digambar sebagai rasi bintang dengan titik micro-milestone (`10% · 25% · 50% · 75% · 100%`), serta perkiraan waktu tercapai otomatis (`~X minggu lagi`) di Beranda & detail impian.
+- **Misi cerita (50 soal OJK), Kuis Kilat, Level & Lencana:** 5 topik (*butuh atau mau, menabung bertahap, mengatur jajan, menahan keinginan, promo*) × 2 level (10 misi × 5 soal) dengan penjelasan benar/salah dan efek suara (SFX), fitur **Kuis Kilat Hari Ini** (3 soal acak harian setelah 10 misi selesai), level penabung (`Lv.1–Lv.5`), serta galeri **9 lencana** dengan popup perayaan otomatis tersinkron ke `lencana_anak`.
 - **Panduan pertama kali:** tutorial singkat 4 langkah saat anak pertama kali membuka aplikasi.
 - **Area orang tua (terkunci PIN):** Ringkasan dengan grafik batang mingguan, Detail perkembangan & riwayat per hari, Atur uang saku, Ganti PIN, dan kelola Koini Plus.
-- **Koini Plus (Rp5.000/bulan atau Rp50.000/tahun — Midtrans Sandbox & simulasi):** membuka **Tantangan Hadiah** (orang tua membuat tantangan & mengonfirmasi hadiah masuk ke impian), **Bonus Tabungan** (janji bonus jika tabungan utuh sampai waktu tertentu), serta **Rapor Uang Bulanan** lengkap dengan grafik mingguan dan **ekspor PDF**.
+- **Koini Plus (Rp5.000/bulan atau Rp50.000/tahun — Midtrans Snap Sandbox):** checkout 3 langkah melalui Midtrans Snap Sandbox & Simulator Midtrans untuk membuka **Tantangan Hadiah** (orang tua membuat tantangan & mengonfirmasi hadiah masuk ke impian), **Bonus Tabungan** (janji bonus jika tabungan utuh sampai waktu tertentu), serta **Rapor Uang Bulanan** lengkap dengan grafik mingguan dan **ekspor PDF**.
 
 ## Tautan uji coba & presentasi
 
@@ -42,12 +42,12 @@ Dari survei 12 orang tua (9 responden dengan anak di usia target 6–12 tahun):
 | Backend & database | Supabase: PostgreSQL (14 tabel), Auth (Google Sign-In, Email & Reset Password), Row Level Security (RLS), Postgres Function (`sisa_jajan`), Edge Function (`midtrans-checkout`) |
 | Pembayaran uji coba | Midtrans Snap **Sandbox** via Supabase Edge Function (`MIDTRANS_SERVER_KEY` disimpan aman di Supabase Secrets, tidak pernah masuk `env.json` atau APK) |
 | Konten kuis | Bank 50 soal cerita acuan buku literasi keuangan OJK tingkat SD (*Mengenal Jasa Keuangan* / SikapiUangmu), tersimpan di PostgreSQL |
-| Distribusi | APK rilis Android (`61,7 MB`) dan Live Flutter Web build (GitHub Pages) |
+| Distribusi | APK rilis Android (`62,0 MB`, `id.sharpener.koini`) dan Live Flutter Web build (GitHub Pages) |
 
 ## Kualitas & pengujian
 
 - `flutter analyze`: **0 isu**
-- `flutter test`: **96/96 unit & widget tests lulus**
+- `flutter test`: **111/111 unit & widget tests lulus**
 - Pengujian end-to-end 14 tabel Supabase, isolasi RLS antar akun keluarga, serta build rilis Android & Web.
 
 ## Struktur repo
@@ -65,7 +65,8 @@ supabase/    Konfigurasi Supabase CLI, migrasi skema 14 tabel + RLS + sisa_jajan
 | ERD (14 tabel), sequence diagram, migrasi Supabase + RLS + seed 50 soal OJK & 9 lencana | Selesai |
 | Implementasi 1st MVP lengkap (anak, orang tua, Koini Plus, PDF, SFX, Midtrans Sandbox) | Selesai |
 | Pembaruan branding maskot/ikon koin emas, Lupa Kata Sandi & Lupa PIN, verifikasi 96/96 tes & build APK rilis (`61,7 MB`) | Selesai (Week 12) |
-| Uji coba APK rilis ke orang tua & anak serta rekap umpan balik | Berjalan (Week 13–14) |
+| Penyempurnaan alur inti (Tahap 1–6: auto-alokasi impian, mode liburan, format ribuan, Midtrans Sandbox live, Tidak Jajan, Kuis Kilat, micro-milestone), verifikasi 111/111 tes, APK rilis (`62,0 MB`), dan perencanaan beta testing | Selesai (Week 13) |
+| Uji coba beta testing APK rilis ke 3 keluarga (orang tua & anak) serta rekap umpan balik | Berjalan (Week 13–14) |
 | Polish visual lanjutan (animasi Lottie) & perapian struktur MVVM menuju Final Pitching | Direncanakan (Week 13–16) |
 
 Progres per tugas dicatat di papan Kanban (GitHub Projects).
@@ -107,5 +108,5 @@ Membutuhkan **Flutter SDK** dan **Android SDK** (untuk target Android).
    flutter analyze
    flutter test
    flutter run --dart-define-from-file=env.json
-   flutter build apk --dart-define-from-file=env.json
+   flutter build apk --release --dart-define-from-file=env.json
    ```

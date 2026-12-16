@@ -5,7 +5,7 @@ Aplikasi Flutter (Android & Web) untuk proyek **Koini** (*"Bijak mengelola koin 
 ## Struktur `lib/`
 
 - `app/` — Konfigurasi router `GoRouter` (termasuk `/atur-ulang-sandi`), tema warna & tipografi, serta shell navigasi anak & orang tua.
-- `core/` — Widget bersama (`Mascot`, komponen kartu/ilustrasi), utilitas format Rupiah (`int`), hash PIN SHA-256 + salt (`flutter_secure_storage`), dan pengelola efek suara (`audioplayers`).
+- `core/` — Widget bersama (`Mascot`, komponen kartu/ilustrasi), utilitas format & formatter titik ribuan Rupiah (`int`, `RupiahInputFormatter`), hash PIN SHA-256 + salt (`flutter_secure_storage`), dan pengelola efek suara (`audioplayers`).
 - `features/` — 10 modul fitur: `auth`, `onboarding`, `home`, `jars`, `transactions`, `dreams`, `missions`, `rewards`, `parents`, `plus`.
 - `models/` — Model data keluarga, anak, toples, transaksi, impian, misi, lencana, tantangan hadiah, dan bonus tabungan.
 - `services/` — State store (`KoiniStore`) dan sinkronisasi repository ke 14 tabel Supabase + Edge Function `midtrans-checkout`.
@@ -27,5 +27,5 @@ Aplikasi Flutter (Android & Web) untuk proyek **Koini** (*"Bijak mengelola koin 
    flutter analyze
    flutter test
    flutter run --dart-define-from-file=env.json
-   flutter build apk --dart-define-from-file=env.json
+   flutter build apk --release --dart-define-from-file=env.json
    ```
