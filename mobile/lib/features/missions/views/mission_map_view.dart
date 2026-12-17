@@ -18,9 +18,8 @@ final _viewModelProvider = ChangeNotifierProvider.autoDispose
     );
 
 class MissionMapView extends ConsumerStatefulWidget {
-  const MissionMapView({super.key, required this.store, required this.onStory});
+  const MissionMapView({super.key, required this.store});
   final KoiniStore store;
-  final VoidCallback onStory;
 
   @override
   ConsumerState<MissionMapView> createState() => _MissionMapViewState();
@@ -102,8 +101,6 @@ class _MissionMapViewState extends ConsumerState<MissionMapView> {
             pathParameters: {'id': model.next.id},
           ),
         ),
-        const Gap(9),
-        KButton('Cerita bersama', secondary: true, onTap: widget.onStory),
       ],
     );
   }

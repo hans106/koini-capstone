@@ -53,7 +53,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
     if (!mounted) return;
     if (ok) {
       SfxService.coin();
-      note(context, 'Janji Bonus Tabungan berhasil dibuat!');
+      note(context, 'Janji bonus tabungan berhasil dibuat!');
     } else {
       note(
         context,
@@ -90,7 +90,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
     final items = model.bonuses;
     final tabung = model.currentTabung;
     return KPage(
-      title: 'Bonus Tabungan',
+      title: 'Janji bonus tabungan',
       subtitle: widget.parentMode
           ? 'Berikan bonus jika anak menjaga tabungan utuh · Koini Plus'
           : 'Jaga tabunganmu tetap utuh untuk dapat bonus dari Ayah/Bunda!',
@@ -169,7 +169,7 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
             'Belum ada janji bonus',
             widget.parentMode
                 ? 'Contoh: jika tabungan minimal Rp50.000 utuh 30 hari, Ayah tambah bonus Rp5.000.'
-                : 'Ajak Ayah/Bunda membuat janji Bonus Tabungan di area orang tua.',
+                : 'Ajak Ayah/Bunda membuat janji bonus tabungan di area orang tua.',
           ),
         for (final item in items) ...[
           Builder(

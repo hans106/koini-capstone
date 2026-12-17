@@ -62,7 +62,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
         ..setTitle('')
         ..setRequirement('')
         ..setReward('10000');
-      note(context, 'Tantangan Hadiah berhasil dibuat!');
+      note(context, 'Hadiah tugas berhasil dibuat!');
     } else {
       note(context, model.error ?? 'Periksa data tantangan.');
     }
@@ -96,7 +96,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
     ref.watch(_provider);
     final items = model.challenges;
     return KPage(
-      title: 'Tantangan Hadiah',
+      title: 'Hadiah tugas / nilai',
       subtitle: widget.parentMode
           ? 'Buat tantangan & konfirmasi hadiah ke tabungan anak · Koini Plus'
           : 'Selesaikan tantangan dari Ayah/Bunda untuk tambah tabungan!',
@@ -163,7 +163,7 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
             'Belum ada tantangan',
             widget.parentMode
                 ? 'Buat tantangan pertamamu di atas, misalnya hadiah nilai ujian atau tugas rumah.'
-                : 'Ajak Ayah/Bunda membuat Tantangan Hadiah di area orang tua.',
+                : 'Ajak Ayah/Bunda membuat hadiah tugas di area orang tua.',
           ),
         for (final item in items) ...[
           KCard(

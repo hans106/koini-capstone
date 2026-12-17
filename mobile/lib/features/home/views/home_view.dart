@@ -523,14 +523,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
         if (store.hasPlus) ...[
           const Gap(9),
           KRow(
-            'Tantangan Hadiah',
+            'Hadiah tugas / nilai',
             'Lihat tantangan dari Ayah/Bunda untuk tambah tabungan.',
             color: KColors.gold,
             onTap: () => openPage(context, KRoute.challenges),
           ),
           const Gap(9),
           KRow(
-            'Bonus Tabungan',
+            'Janji bonus tabungan',
             'Cek janji bonus dari Ayah/Bunda saat tabunganmu utuh.',
             color: KColors.gold,
             onTap: () => openPage(context, KRoute.savingsBonus),

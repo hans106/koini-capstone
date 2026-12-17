@@ -208,7 +208,7 @@ void main() {
     await tap(tester, 'Atur');
     await pin(tester, '123456');
     expect(find.byType(ParentDashboardView), findsOneWidget);
-    await tap(tester, 'Detail perkembangan');
+    await tap(tester, 'Grafik minggu ini');
     expect(find.byType(ParentReportView), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

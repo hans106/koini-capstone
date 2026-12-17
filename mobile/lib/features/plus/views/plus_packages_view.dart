@@ -19,8 +19,8 @@ const _features = [
   ('Catat, impian, dan misi', Plan.free),
   ('Tiga toples, cek celengan, lencana', Plan.free),
   ('Ringkasan mingguan', Plan.free),
-  ('Tantangan Hadiah', Plan.monthly),
-  ('Bonus Tabungan', Plan.monthly),
+  ('Hadiah tugas / nilai', Plan.monthly),
+  ('Janji bonus tabungan', Plan.monthly),
   ('Catatan terstruktur', Plan.monthly),
   ('Rapor bulanan', Plan.monthly),
 ];
@@ -370,8 +370,9 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
                     heading(plan.label, size: 18),
                     caption(switch (plan) {
                       Plan.free => 'Fitur dasar selamanya',
-                      Plan.monthly => 'Tantangan, bonus, dan rapor',
-                      Plan.yearly => 'Semua fitur · hemat Rp10.000',
+                      Plan.monthly => 'Hadiah tugas, janji bonus, rapor',
+                      Plan.yearly =>
+                        'Fitur sama dengan Bulanan · hemat Rp10.000',
                     }),
                   ],
                 ),

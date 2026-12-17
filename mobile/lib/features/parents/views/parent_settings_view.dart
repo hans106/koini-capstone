@@ -50,30 +50,9 @@ class _ParentSettingsViewState extends ConsumerState<ParentSettingsView> {
           onTap: () => openPage(context, KRoute.allowance),
         ),
         const Gap(8),
-        KCard(
-          padding: EdgeInsets.zero,
-          child: SwitchListTile(
-            title: const Text('Cerita Koini'),
-            subtitle: caption('Cerita edukasi pilihan · Koini Plus'),
-            value: form.stories,
-            onChanged: (value) {
-              if (!form.hasPlus) {
-                plusGate(
-                  context,
-                  yearly: false,
-                  feature: 'Cerita Koini',
-                  parentAccess: () => showPlus(context),
-                );
-              } else {
-                form.setStories(value);
-              }
-            },
-          ),
-        ),
-        const Gap(8),
         KRow(
-          'Tambah bonus',
-          'Catat uang bonus yang sudah diberikan',
+          'Catat hadiah',
+          'Uang hadiah yang sudah diberikan',
           onTap: () => openPage(
             context,
             KRoute.transaction,

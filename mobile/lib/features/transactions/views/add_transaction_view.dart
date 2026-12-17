@@ -173,7 +173,7 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
       EntryKind.transfer,
     ];
     return KPage(
-      title: kind == EntryKind.bonus ? 'Catat bonus' : 'Catat uangmu',
+      title: kind == EntryKind.bonus ? 'Catat hadiah' : 'Catat uangmu',
       footer: KButton('Simpan', onTap: form.busy ? null : save),
       children: [
         if (widget.kind != EntryKind.bonus && widget.dream == null) ...[

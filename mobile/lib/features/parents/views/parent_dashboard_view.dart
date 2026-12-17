@@ -47,7 +47,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           KButton(
-            'Detail perkembangan',
+            'Grafik minggu ini',
             onTap: () => openPage(context, KRoute.parentReport),
           ),
           TextButton(
@@ -115,6 +115,12 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
         ),
         const Gap(),
         KRow(
+          'Atur uang saku & batas jajan',
+          '${rupiah(store.allowance)} ${store.allowancePeriod.perLabel} · Batas ${rupiah(store.dailyLimit)} per hari',
+          onTap: () => openPage(context, KRoute.allowance),
+        ),
+        const Gap(),
+        KRow(
           'Koini Plus',
           'Pilih paket pendampingan · ${model.plan.label}',
           color: KColors.gold,
@@ -122,7 +128,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
         ),
         const Gap(),
         KRow(
-          'Tantangan Hadiah',
+          'Hadiah tugas / nilai',
           'Buat tantangan & konfirmasi hadiah · Koini Plus',
           onTap: () {
             if (store.hasPlus) {
@@ -131,7 +137,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
               plusGate(
                 context,
                 yearly: false,
-                feature: 'Tantangan Hadiah',
+                feature: 'Hadiah tugas / nilai',
                 parentAccess: () => showPlus(context),
               );
             }
@@ -139,7 +145,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
         ),
         const Gap(),
         KRow(
-          'Bonus Tabungan',
+          'Janji bonus tabungan',
           'Janji bonus untuk menjaga tabungan · Koini Plus',
           onTap: () {
             if (store.hasPlus) {
@@ -148,7 +154,7 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
               plusGate(
                 context,
                 yearly: false,
-                feature: 'Bonus Tabungan',
+                feature: 'Janji bonus tabungan',
                 parentAccess: () => showPlus(context),
               );
             }

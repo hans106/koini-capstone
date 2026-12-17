@@ -179,10 +179,7 @@ class _ChildShellState extends ConsumerState<ChildShell> {
           }
         },
       ),
-      ChildTab.missions => MissionMapView(
-        store: store,
-        onStory: () => openPage(context, KRoute.story),
-      ),
+      ChildTab.missions => MissionMapView(store: store),
       ChildTab.profile => ProfileView(
         store: store,
         parentAccess: parentAccess,

@@ -46,7 +46,7 @@ class _ActivePlanViewState extends ConsumerState<ActivePlanView> {
     button: 'Kembali ke Ringkasan',
     details: [
       KRow(
-        'Tantangan Hadiah',
+        'Hadiah tugas / nilai',
         'Buat tantangan nilai ujian, lomba, atau tugas rumah',
         color: KColors.gold,
         icon: const Icon(Icons.emoji_events_rounded, color: KColors.gold),
@@ -54,7 +54,7 @@ class _ActivePlanViewState extends ConsumerState<ActivePlanView> {
       ),
       const Gap(8),
       KRow(
-        'Bonus Tabungan',
+        'Janji bonus tabungan',
         'Berikan bonus jika anak menjaga tabungan utuh',
         color: KColors.gold,
         icon: const Icon(Icons.savings_rounded, color: KColors.gold),
