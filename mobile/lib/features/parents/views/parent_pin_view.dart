@@ -193,15 +193,27 @@ class _PinResetDialogState extends State<_PinResetDialog> {
     super.dispose();
   }
 
-  bool get _useNativeGoogle =>
+  bool get _usesGoogle =>
       widget.auth.isLiveBackend &&
       widget.auth.usesGoogleProvider &&
-      !kIsWeb &&
-      SupabaseConfig.hasGoogleClientId;
+      SupabaseConfig.googleSignInAvailable;
+
+  Future<void> _openGoogle() async {
+    setState(() {
+      _busy = true;
+      _errorText = null;
+    });
+    final error = await widget.auth.verifyParentForPinReset();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _errorText = error;
+    });
+  }
 
   Future<void> _submit() async {
     final isLive = widget.auth.isLiveBackend;
-    final usesGoogle = _useNativeGoogle;
+    final usesGoogle = _usesGoogle;
     final newPin = _pinController.text.trim();
     final confirmPin = _confirmController.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(newPin)) {
@@ -244,7 +256,8 @@ class _PinResetDialogState extends State<_PinResetDialog> {
   @override
   Widget build(BuildContext context) {
     final isLive = widget.auth.isLiveBackend;
-    final usesGoogle = _useNativeGoogle;
+    final usesGoogle = _usesGoogle;
+    final leavesForGoogle = widget.auth.googleCheckRedirects;
     final email = widget.auth.currentSession?.email ?? '';
 
     return PopScope(
@@ -259,6 +272,10 @@ class _PinResetDialogState extends State<_PinResetDialog> {
               Text(
                 !isLive
                     ? 'Mode demo: PIN bawaan 123456. Kamu bisa langsung buat PIN baru 6 angka di bawah.'
+                    : leavesForGoogle
+                    ? 'Kamu akan dibawa ke halaman Google untuk memilih akun $email. Setelah kembali ke Koini, buka lagi menu ini dalam 5 menit untuk membuat PIN baru.'
+                    : usesGoogle && kIsWeb
+                    ? 'Akun Google ($email) sudah terverifikasi. Buat PIN baru untuk perangkat ini.'
                     : usesGoogle
                     ? 'Verifikasi akun Google ($email) untuk membuat PIN baru di perangkat ini.'
                     : 'Masukkan kata sandi akun orang tua${email.isNotEmpty ? ' ($email)' : ''} untuk membuat PIN baru.',
@@ -273,23 +290,25 @@ class _PinResetDialogState extends State<_PinResetDialog> {
                 ),
                 const Gap(10),
               ],
-              KField(
-                'PIN baru (6 angka)',
-                _pinController,
-                numeric: true,
-                secret: true,
-                length: 6,
-                hint: 'Contoh: 123456',
-              ),
-              const Gap(10),
-              KField(
-                'Ulangi PIN baru',
-                _confirmController,
-                numeric: true,
-                secret: true,
-                length: 6,
-                hint: 'Ketik ulang 6 angka',
-              ),
+              if (!leavesForGoogle) ...[
+                KField(
+                  'PIN baru (6 angka)',
+                  _pinController,
+                  numeric: true,
+                  secret: true,
+                  length: 6,
+                  hint: 'Contoh: 123456',
+                ),
+                const Gap(10),
+                KField(
+                  'Ulangi PIN baru',
+                  _confirmController,
+                  numeric: true,
+                  secret: true,
+                  length: 6,
+                  hint: 'Ketik ulang 6 angka',
+                ),
+              ],
               if (_errorText != null) ...[
                 const Gap(8),
                 caption(_errorText!, color: KColors.error),
@@ -303,11 +322,17 @@ class _PinResetDialogState extends State<_PinResetDialog> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy
+                ? null
+                : leavesForGoogle
+                ? _openGoogle
+                : _submit,
             child: Text(
               _busy
                   ? 'Memverifikasi...'
-                  : (usesGoogle ? 'Verifikasi Google' : 'Simpan PIN baru'),
+                  : (leavesForGoogle || (usesGoogle && !kIsWeb)
+                        ? 'Verifikasi Google'
+                        : 'Simpan PIN baru'),
             ),
           ),
         ],

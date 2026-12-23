@@ -44,6 +44,37 @@ final class SupabaseAuthService implements AuthService {
   }
 
   @override
+  bool get googleCheckRedirects =>
+      kIsWeb &&
+      usesGoogleProvider &&
+      !isRecentSignIn(
+        _client.auth.mfa
+            .getAuthenticatorAssuranceLevel()
+            .currentAuthenticationMethods
+            .map((entry) => entry.timestamp),
+        DateTime.now(),
+      );
+
+  /// A page reload drops the PIN dialog, so a fresh sign-in is the proof.
+  @visibleForTesting
+  static bool isRecentSignIn(Iterable<DateTime> signIns, DateTime now) =>
+      signIns.any(
+        (at) => now.difference(at).abs() < const Duration(minutes: 5),
+      );
+
+  /// Leaves the page; the session is read from the URL on the next start.
+  Future<Never> _openGooglePage({String? email}) async {
+    final opened = await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: SupabaseConfig.passwordResetRedirectUrl,
+      queryParams: {'prompt': 'select_account', 'login_hint': ?email},
+    );
+    // Still here after a while means it never opened or the parent came back.
+    if (opened) await Future<void>.delayed(const Duration(seconds: 10));
+    throw const AuthFailure('Halaman Google belum selesai. Coba lagi.');
+  }
+
+  @override
   AccountSession? get currentSession {
     final user = _client.auth.currentUser;
     if (user == null) return null;
@@ -58,6 +89,7 @@ final class SupabaseAuthService implements AuthService {
 
   @override
   Future<AccountSession> signInWithGoogle() async {
+    if (kIsWeb) return _openGooglePage();
     if (!SupabaseConfig.hasGoogleClientId) {
       throw const AuthFailure(
         'Login Google belum disetel. Isi GOOGLE_WEB_CLIENT_ID di env.json atau masuk dengan email.',
@@ -222,9 +254,18 @@ final class SupabaseAuthService implements AuthService {
     if (user == null || email.isEmpty) {
       return 'Sesi orang tua tidak aktif. Silakan masuk ulang.';
     }
+    if (kIsWeb && usesGoogleProvider) {
+      if (!googleCheckRedirects) return null;
+      try {
+        await _openGooglePage(email: email);
+      } on AuthFailure catch (failure) {
+        return failure.message;
+      } catch (_) {
+        return 'Verifikasi Google belum berhasil. Coba lagi.';
+      }
+    }
     final useNativeGoogle =
         usesGoogleProvider &&
-        !kIsWeb &&
         SupabaseConfig.hasGoogleClientId &&
         (password == null || password.isEmpty);
     if (useNativeGoogle) {

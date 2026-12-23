@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koini/app/koini_app.dart';
 import 'package:koini/services/auth_service.dart';
 import 'package:koini/services/koini_store.dart';
+import 'package:koini/services/supabase_auth_service.dart';
 import 'package:koini/services/supabase_config.dart';
 
 import 'koini_store_test.dart' show MemoryStorage, createProfile;
@@ -28,6 +29,9 @@ class _FakeLiveAuthService implements AuthService {
 
   @override
   bool get usesGoogleProvider => false;
+
+  @override
+  bool get googleCheckRedirects => false;
 
   @override
   bool get hasPendingPasswordRecovery => pendingRecovery;
@@ -164,6 +168,25 @@ void main() {
       ),
       'https://hans106.github.io/koini-capstone/',
     );
+  });
+
+  test('web Google login: cancel message and 5-minute PIN proof', () {
+    expect(
+      SupabaseConfig.recoveryErrorFromUri(
+        Uri.parse(
+          'https://hans106.github.io/koini-capstone/#error=access_denied&error_description=denied',
+        ),
+      ),
+      'Login Google dibatalkan.',
+    );
+    final now = DateTime.utc(2026, 12, 23, 9);
+    bool recent(int minutes) => SupabaseAuthService.isRecentSignIn([
+      now.subtract(Duration(minutes: minutes)),
+    ], now);
+    expect(recent(4), isTrue);
+    expect(recent(5), isFalse);
+    expect(recent(-10), isFalse);
+    expect(SupabaseAuthService.isRecentSignIn(const [], now), isFalse);
   });
 
   testWidgets('forgot password dialog validates and sends reset email', (

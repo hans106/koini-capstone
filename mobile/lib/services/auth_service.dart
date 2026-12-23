@@ -17,6 +17,9 @@ abstract interface class AuthService {
   AccountSession? get currentSession;
   bool get isLiveBackend;
   bool get usesGoogleProvider;
+
+  /// Web only: the next Google check leaves the app for Google's page.
+  bool get googleCheckRedirects;
   bool get hasPendingPasswordRecovery;
   String? get initialAuthError;
 
@@ -48,6 +51,9 @@ final class DemoAuthService implements AuthService {
 
   @override
   bool get usesGoogleProvider => false;
+
+  @override
+  bool get googleCheckRedirects => false;
 
   @override
   bool get hasPendingPasswordRecovery => false;

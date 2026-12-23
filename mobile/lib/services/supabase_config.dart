@@ -22,6 +22,9 @@ abstract final class SupabaseConfig {
 
   static bool get hasGoogleClientId => googleWebClientId.isNotEmpty;
 
+  /// Web signs in on Google's page through Supabase, so it needs no client ID.
+  static bool get googleSignInAvailable => kIsWeb || hasGoogleClientId;
+
   static String cleanRedirectUrl(Uri base) {
     if (base.scheme != 'https' && base.scheme != 'http') {
       return defaultWebAppUrl;
@@ -75,6 +78,9 @@ abstract final class SupabaseConfig {
     final error =
         uri.queryParameters['error'] ?? _fragmentParam(fragment, 'error');
     if (errorCode == null && error == null) return null;
+    if (error == 'access_denied' && errorCode == null) {
+      return 'Login Google dibatalkan.';
+    }
     if (errorCode == 'otp_expired') {
       return 'Tautan verifikasi atau atur ulang kata sandi sudah kedaluwarsa atau pernah dipakai. Silakan minta tautan baru.';
     }

@@ -73,6 +73,8 @@ class AuthViewModel extends Notifier<AuthState> {
           onError: (Object error, StackTrace _) {
             debugPrint('Koini auth state stream error: $error');
             if (!ref.mounted || state.busy || state.signedIn) return;
+            // Keep the startup message, e.g. a cancelled Google login.
+            if (state.error != null) return;
             if (error is AuthException) {
               state = const AuthState(
                 error: 'Tautan verifikasi atau atur ulang kata sandi sudah kedaluwarsa. Silakan minta tautan baru.',
