@@ -286,8 +286,8 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         Constellation(progress),
         caption(
           remaining == 0
-              ? '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Tercapai!'
-              : '${(progress * 100).round()}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)} · ~${model.simulation(dream).weeks} minggu lagi',
+              ? '${percentOf(progress)}% · Target ${rupiah(dream.target)} · Tercapai!'
+              : '${percentOf(progress)}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)} · ~${model.simulation(dream).weeks} minggu lagi',
           align: TextAlign.center,
         ),
         if (purchased) ...[

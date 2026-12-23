@@ -29,7 +29,7 @@ class DreamReport extends StatelessWidget {
               ),
             ),
             heading(
-              '${(progress * 100).round()}%',
+              '${percentOf(progress)}%',
               size: 25,
               color: KColors.gold,
             ),

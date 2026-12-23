@@ -133,7 +133,14 @@ class ParentOverviewViewModel extends StoreViewModel {
 
   Iterable<MoneyEntry> _byKind(EntryKind kind) =>
       entries.where((entry) => entry.kind == kind);
-  int get challengeCount => _byKind(EntryKind.challengeReward).length;
+  // One reward can be two entries: part for the dream, the rest for Tabung.
+  int get challengeCount => _store.challenges
+      .where(
+        (item) =>
+            item.status == ChallengeStatus.completed &&
+            !(item.confirmedAt?.isBefore(periodStart) ?? true),
+      )
+      .length;
   int get challengeRewards =>
       _byKind(EntryKind.challengeReward)
           .fold(0, (sum, entry) => sum + entry.amount);

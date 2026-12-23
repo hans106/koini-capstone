@@ -20,6 +20,8 @@ class TransactionViewModel extends StoreViewModel {
        _destination =
            destination ??
            ((source ?? Jar.jajan) == Jar.tabung ? Jar.jajan : Jar.tabung),
+       // Money already in Tabung comes first, or it would be counted twice.
+       _savingSource = _store.availableSavings > 0 ? Jar.tabung : null,
        _digits = initialAmount != null && initialAmount > 0
            ? '${initialAmount.clamp(0, rupiahLimit)}'
            : '',
@@ -65,7 +67,6 @@ class TransactionViewModel extends StoreViewModel {
     _kind = value;
     if (value == EntryKind.save && _dream == null) {
       _dream = _pickActiveDream(_store);
-      _savingSource = null;
     }
     changed();
   }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/koini_theme.dart';
+import 'package:koini/models/koini_data.dart';
 
 class GoalProgress extends StatelessWidget {
   const GoalProgress(this.progress, {super.key, this.color = KColors.gold});
@@ -26,7 +27,7 @@ class Constellation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Rasi impian ${(progress * 100).round()}%',
+    label: 'Rasi impian ${percentOf(progress)}%',
     child: SizedBox(
       width: double.infinity,
       height: 54,

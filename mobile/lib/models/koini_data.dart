@@ -118,6 +118,9 @@ String rupiah(int value) {
   return '${value < 0 ? '-' : ''}Rp$grouped';
 }
 
+/// Rounds down, so "100%" only shows when nothing is left to save.
+int percentOf(double progress) => (progress * 100 + 1e-9).floor();
+
 String dateLabel(DateTime date) {
   const months = [
     'Jan',

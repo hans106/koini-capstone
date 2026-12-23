@@ -163,18 +163,12 @@ abstract interface class KoiniRemoteRepository {
     required BonusStatus status,
   });
 
-  Future<int?> runSisaJajan({
-    required int anakId,
-    required DateTime periodStart,
-    required DateTime periodEnd,
-  });
-
   Future<MidtransCheckoutSession> createMidtransCheckout({required Plan plan});
 
   Future<MidtransPaymentStatus> checkMidtransStatus({required String orderId});
 }
 
-/// Talks directly to Supabase Postgres (14 ERD tables + `sisa_jajan` RPC) under RLS.
+/// Talks directly to Supabase Postgres (14 ERD tables) under RLS.
 final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   SupabaseKoiniRepository(this._client);
 
@@ -316,6 +310,12 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       }
     }
 
+    final savings = split?[Jar.tabung] ?? 0;
+    final weekly = switch (period) {
+      AllowancePeriod.daily => savings * 7,
+      AllowancePeriod.monthly => savings * 12 ~/ 52,
+      _ => savings,
+    };
     final dreamRows = await _client
         .from('impian')
         .select('impian_id, nama, gambar, target_harga')
@@ -330,7 +330,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
           name: row['nama'] as String,
           image: _imageIndexFromDb(row['gambar'] as String?),
           target: (row['target_harga'] as num).toInt(),
-          weekly: (split?[Jar.tabung] ?? 10000).clamp(5000, rupiahLimit),
+          weekly: weekly > 0 ? weekly : 10000,
         ),
     ];
 
@@ -349,7 +349,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       entryRows.addAll(page);
       if (page.length < pageSize) break;
     }
-    final entries = _entriesFromRows(entryRows);
+    final entries = entriesFromRows(entryRows);
 
     final checkRows = await _client
         .from('cek_celengan')
@@ -625,6 +625,17 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
     required MoneyEntry entry,
   }) async {
     if (!isSignedIn) return const [];
+    final rows = rowsForEntry(anakId, entry);
+    if (rows.isEmpty) return const [];
+    final inserted = await _client
+        .from('catatan')
+        .insert(rows)
+        .select('catatan_id');
+    return [for (final row in inserted) (row['catatan_id'] as num).toInt()];
+  }
+
+  @visibleForTesting
+  List<Map<String, dynamic>> rowsForEntry(int anakId, MoneyEntry entry) {
     final rows = <Map<String, dynamic>>[];
     final impianId = int.tryParse(entry.dreamId ?? '');
     final dateText = isoDate(entry.date);
@@ -677,12 +688,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         },
       ]);
     }
-    if (rows.isEmpty) return const [];
-    final inserted = await _client
-        .from('catatan')
-        .insert(rows)
-        .select('catatan_id');
-    return [for (final row in inserted) (row['catatan_id'] as num).toInt()];
+    return rows;
   }
 
   @override
@@ -888,30 +894,6 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   }
 
   @override
-  Future<int?> runSisaJajan({
-    required int anakId,
-    required DateTime periodStart,
-    required DateTime periodEnd,
-  }) async {
-    if (!isSignedIn) return null;
-    try {
-      final result = await _client.rpc<Object?>(
-        'sisa_jajan',
-        params: {
-          'p_anak_id': anakId,
-          'p_periode_mulai': isoDate(periodStart),
-          'p_periode_selesai': isoDate(periodEnd),
-        },
-      );
-      if (result is num) return result.toInt();
-      return 0;
-    } catch (error) {
-      debugPrint('Koini sisa_jajan RPC: $error');
-      return null;
-    }
-  }
-
-  @override
   Future<MidtransCheckoutSession> createMidtransCheckout({
     required Plan plan,
   }) async {
@@ -1011,7 +993,8 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   String _clip(String value, int maxLen) =>
       value.length > maxLen ? value.substring(0, maxLen) : value;
 
-  List<MoneyEntry> _entriesFromRows(List<Map<String, dynamic>> rows) {
+  @visibleForTesting
+  List<MoneyEntry> entriesFromRows(List<Map<String, dynamic>> rows) {
     final result = <MoneyEntry>[];
     var i = 0;
     while (i < rows.length) {

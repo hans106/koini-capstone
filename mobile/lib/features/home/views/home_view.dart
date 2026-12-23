@@ -253,7 +253,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               Constellation(dream == null ? 0 : model.progress(dream)),
               if (dream != null) ...[
                 heading(
-                  '${(model.progress(dream) * 100).round()}% tercapai · Kurang ${rupiah(model.remaining(dream))}',
+                  '${percentOf(model.progress(dream))}% tercapai · Kurang ${rupiah(model.remaining(dream))}',
                   size: 15,
                 ),
                 if (model.remaining(dream) > 0) ...[

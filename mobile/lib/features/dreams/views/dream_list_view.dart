@@ -74,7 +74,7 @@ class _DreamListViewState extends ConsumerState<DreamListView> {
                     Row(
                       children: [
                         heading(
-                          '${(model.progress(dream) * 100).round()}%',
+                          '${percentOf(model.progress(dream))}%',
                           size: 19,
                           color: KColors.gold,
                         ),

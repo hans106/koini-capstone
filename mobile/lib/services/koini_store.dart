@@ -294,9 +294,17 @@ class KoiniStore extends ChangeNotifier {
         if (switchedAccount ||
             snapshot.dreams.isNotEmpty ||
             next.dreams.isEmpty) {
+          // Supabase has no column for the weekly plan, so keep the one here.
+          final plans = {for (final d in next.dreams) d.id: d};
           next.dreams
             ..clear()
-            ..addAll(snapshot.dreams)
+            ..addAll([
+              for (final d in snapshot.dreams)
+                switch (plans[d.id]) {
+                  final old? => d.withPlan(old.weekly, deadline: old.deadline),
+                  null => d,
+                },
+            ])
             ..addAll(unsyncedDreams);
         }
         if (switchedAccount ||
@@ -1393,69 +1401,52 @@ class KoiniStore extends ChangeNotifier {
     final leftover = min(historicalLeftover, currentJajan);
     if (leftover <= 0) return 0;
 
-    int moved = leftover;
+    final sweep = MoneyEntry(
+      kind: EntryKind.leftoverTransfer,
+      date: prev.end,
+      amount: leftover,
+      note: 'Sisa jajan ${dateLabel(prev.start)} - ${dateLabel(prev.end)}',
+      changes: {Jar.jajan: -leftover, Jar.tabung: leftover},
+    );
+    var ids = const <int>[];
     final repo = remote;
     final childId = _data.anakId;
     if (repo != null && repo.isSignedIn && childId != null) {
-      final rpcMoved = await repo.runSisaJajan(
-        anakId: childId,
-        periodStart: prev.start,
-        periodEnd: prev.end,
-      );
-      if (rpcMoved == null) {
-        // Network/RPC error: do not mark period swept so it retries later.
+      try {
+        // Supabase refuses a second sweep of the same period.
+        ids = await repo.insertEntry(anakId: childId, entry: sweep);
+      } catch (e) {
+        debugPrint('Koini leftover sync: $e');
+        // Do not mark the period swept, so it retries later.
         return 0;
       }
-      if (rpcMoved <= 0) {
-        await _change((next) {
-          next.lastSweptPeriodEnd = endKey;
-          return null;
-        });
-        return 0;
-      }
-      moved = min(rpcMoved, max(0, balance(Jar.jajan)));
-      if (moved <= 0) return 0;
     }
 
-    final primaryDream = activeDream;
-    final dreamRem = primaryDream == null ? 0 : remaining(primaryDream);
-    final forDream = dreamRem > 0 ? min(moved, dreamRem) : 0;
-    final overflow = moved - forDream;
+    final dream = activeDream;
+    final forDream = dream == null ? 0 : min(leftover, remaining(dream));
+    final allocation = forDream > 0
+        ? MoneyEntry(
+            kind: EntryKind.save,
+            date: now,
+            amount: forDream,
+            note: 'Sisa jajan ke ${dream!.name}',
+            changes: const {},
+            dreamId: dream.id,
+          )
+        : null;
     final error = await _change((next) {
       next.lastSweptPeriodEnd = endKey;
-      final sweepNote =
-          'Sisa jajan ${dateLabel(prev.start)} - ${dateLabel(prev.end)}';
-      if (forDream > 0) {
-        next.entries.add(
-          MoneyEntry(
-            kind: EntryKind.leftoverTransfer,
-            date: prev.end,
-            amount: forDream,
-            note: sweepNote,
-            changes: {Jar.jajan: -forDream, Jar.tabung: forDream},
-            dreamId: primaryDream!.id,
-          ),
-        );
-      }
-      if (overflow > 0) {
-        next.entries.add(
-          MoneyEntry(
-            kind: EntryKind.leftoverTransfer,
-            date: prev.end,
-            amount: overflow,
-            note: sweepNote,
-            changes: {Jar.jajan: -overflow, Jar.tabung: overflow},
-          ),
-        );
-      }
+      next.entries.add(sweep.withRemoteIds(ids));
+      if (allocation != null) next.entries.add(allocation);
       return null;
     });
     if (error != null) return 0;
-    if (primaryDream != null && remaining(primaryDream) == 0) {
-      await _markDreamAchievedRemote(primaryDream);
+    if (allocation != null) {
+      await _syncEntryToRemote(allocation);
+      if (remaining(dream!) == 0) await _markDreamAchievedRemote(dream);
     }
     await _syncBadgesToRemote();
-    return moved;
+    return leftover;
   }
 
   Future<String?> settings({
