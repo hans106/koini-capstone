@@ -11,6 +11,7 @@ import 'package:koini/models/mission.dart';
 
 import '../models/koini_data.dart';
 import 'koini_storage.dart';
+import 'smart_plan.dart';
 import 'supabase_config.dart';
 import 'supabase_koini_repository.dart';
 
@@ -158,6 +159,18 @@ class KoiniStore extends ChangeNotifier {
           .fold(0, (sum, dream) => sum + _savedForIn(data, dream));
 
   int get availableSavings => _availableSavingsIn(_data);
+
+  /// The Tabung share of the pocket money, per week.
+  int get weeklySavings => allowancePeriod.perWeek(split[Jar.tabung] ?? 0);
+
+  /// Null when nothing goes to Tabung, because then no week can be estimated.
+  SmartPlan? planFor(Dream dream) => weeklySavings > 0
+      ? SmartPlan(
+          target: dream.target,
+          saved: savedFor(dream),
+          weekly: weeklySavings,
+        )
+      : null;
   Dream? get activeDream =>
       dreams
           .where((dream) => !isPurchased(dream) && remaining(dream) > 0)
@@ -215,7 +228,17 @@ class KoiniStore extends ChangeNotifier {
 
   Future<void> clearLocalSession() async {
     _syncEpoch++;
+    final old = _data;
     _data = KoiniData();
+    // The PIN and daily limit live only on this device, so keep them for when
+    // the same account signs in again. Another account clears them on sync.
+    if (old.ownerUserId != null) {
+      _data
+        ..ownerUserId = old.ownerUserId
+        ..pin = old.pin
+        ..pinLockedUntil = old.pinLockedUntil
+        ..dailyLimit = old.dailyLimit;
+    }
     _pinFailures = 0;
     _pinLockedUntil = null;
     _pendingBadgeCelebrations.clear();
@@ -273,7 +296,7 @@ class KoiniStore extends ChangeNotifier {
           ..plan = snapshot.plan ?? next.plan;
         if (snapshot.split != null) {
           next.split = Map.of(snapshot.split!);
-          if (switchedAccount || !_data.hasProfile) {
+          if (switchedAccount || (!_data.hasProfile && !hasLocalPin)) {
             final jajanPortion = snapshot.split![Jar.jajan] ?? 10000;
             next.dailyLimit = max(10000, jajanPortion).clamp(1, rupiahLimit);
           }
@@ -914,7 +937,7 @@ class KoiniStore extends ChangeNotifier {
     String localId = '';
     final error = await _change((next) {
       if (image < 0 ||
-          image >= 6 ||
+          image >= dreamArt.length ||
           name.trim().isEmpty ||
           !_validAmount(target) ||
           !_validAmount(weekly)) {

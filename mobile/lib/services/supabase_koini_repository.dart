@@ -310,12 +310,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
       }
     }
 
-    final savings = split?[Jar.tabung] ?? 0;
-    final weekly = switch (period) {
-      AllowancePeriod.daily => savings * 7,
-      AllowancePeriod.monthly => savings * 12 ~/ 52,
-      _ => savings,
-    };
+    final weekly = (period ?? AllowancePeriod.weekly).perWeek(
+      split?[Jar.tabung] ?? 0,
+    );
     final dreamRows = await _client
         .from('impian')
         .select('impian_id, nama, gambar, target_harga')
@@ -561,7 +558,7 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
         .insert({
           'anak_id': anakId,
           'nama': _clip(name.trim(), 100),
-          'gambar': 'dream_${imageIndex.clamp(0, 5)}',
+          'gambar': 'dream_${imageIndex.clamp(0, dreamArt.length - 1)}',
           'target_harga': target,
           'is_utama': isPrimary,
           'status': 'aktif',
@@ -1185,7 +1182,9 @@ final class SupabaseKoiniRepository implements KoiniRemoteRepository {
   int _imageIndexFromDb(String? raw) {
     if (raw == null) return 0;
     final parsed = int.tryParse(raw.replaceFirst('dream_', ''));
-    if (parsed != null && parsed >= 0 && parsed < 6) return parsed;
+    if (parsed != null && parsed >= 0 && parsed < dreamArt.length) {
+      return parsed;
+    }
     return 0;
   }
 }

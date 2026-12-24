@@ -262,10 +262,10 @@ void main() {
     await tester.enterText(name, 'Buku cerita');
     await tester.enterText(target, '120000');
     await tester.pumpAndSettle();
-    expect(find.textContaining('12 minggu'), findsOneWidget);
+    expect(find.textContaining('sekitar 3 minggu'), findsOneWidget);
     await tester.enterText(target, '240000');
     await tester.pumpAndSettle();
-    expect(find.textContaining('24 minggu'), findsOneWidget);
+    expect(find.textContaining('sekitar 6 minggu'), findsOneWidget);
     await press(tester, 'Simpan impian');
     await press(tester, 'Selesai');
     await press(tester, 'Buku cerita');

@@ -181,6 +181,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
   Widget buildPage(BuildContext context) {
     final dream = model.activeDream;
+    final plan = dream == null ? null : model.planFor(dream);
     final spent = model.spentThisWeek;
     final next = model.nextMission;
     return Column(
@@ -256,10 +257,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
                   '${percentOf(model.progress(dream))}% tercapai · Kurang ${rupiah(model.remaining(dream))}',
                   size: 15,
                 ),
-                if (model.remaining(dream) > 0) ...[
+                if (plan != null && plan.remaining > 0) ...[
                   const Gap(3),
                   caption(
-                    'Perkiraan ~${model.estimatedWeeks(dream)} minggu lagi (${rupiah(dream.weekly)}/mgg)',
+                    'Sekitar ${plan.weeks} minggu lagi (jatah Tabung ${rupiah(plan.weekly)} per minggu)',
                     color: KColors.mint,
                   ),
                 ],
@@ -289,6 +290,16 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ],
         ),
         const Gap(6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: heading(
+            'Total tiga toples ${rupiah(model.total)}',
+            size: 24,
+            color: KColors.mint,
+          ),
+        ),
+        const Gap(8),
         Row(
           children: [
             for (final jar in Jar.values) ...[
@@ -343,11 +354,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
             ],
           ],
-        ),
-        const Gap(6),
-        caption(
-          'Total tiga toples ${rupiah(model.total)}',
-          align: TextAlign.center,
         ),
         if (!model.receivedThisWeek && !model.allowanceSkipped) ...[
           const Gap(8),

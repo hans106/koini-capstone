@@ -75,7 +75,6 @@ ThemeData koiniTheme({String? fontPackage}) => ThemeData(
 );
 
 String art(String name) => 'assets/illustrations/$name.png';
-const dreamArt = ['book', 'bike', 'game', 'shirt', 'shoe', 'ball'];
 String jarArt(Jar jar) => switch (jar) {
   Jar.tabung => 'piggy',
   Jar.jajan => 'snack',

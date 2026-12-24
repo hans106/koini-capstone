@@ -30,6 +30,12 @@ enum AllowancePeriod {
         (item) => item.dbValue == value || item.name == value,
         orElse: () => AllowancePeriod.weekly,
       );
+
+  int perWeek(int amount) => switch (this) {
+    daily => amount * 7,
+    weekly => amount,
+    monthly => amount * 12 ~/ 52,
+  };
 }
 
 enum EntryKind {
@@ -402,6 +408,35 @@ class MoneyEntry {
     pendingSync: json['pendingSync'] as bool? ?? false,
   );
 }
+
+/// Saved dreams store the position in this list, so only add at the end.
+const dreamArt = [
+  'book',
+  'bike',
+  'game',
+  'shirt',
+  'shoe',
+  'ball',
+  'snack',
+  'travel',
+  'toy',
+  'gift',
+  'star',
+];
+
+/// Categories a child can pick, each with its position in [dreamArt].
+const dreamCategories = [
+  ('Makanan & minuman', 6),
+  ('Jalan-jalan', 7),
+  ('Mainan', 8),
+  ('Game & elektronik', 2),
+  ('Baju & sepatu', 3),
+  ('Buku & sekolah', 0),
+  ('Olahraga & hobi', 1),
+  ('Hadiah untuk orang lain', 9),
+  ('Lainnya', kOtherDreamImage),
+];
+const kOtherDreamImage = 10;
 
 class Dream {
   const Dream({

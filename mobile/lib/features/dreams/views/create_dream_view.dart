@@ -67,40 +67,55 @@ class _CreateDreamViewState extends ConsumerState<CreateDreamView> {
 
   Widget buildPage(BuildContext context) {
     final plan = form.plan;
-    const labels = ['Buku', 'Sepeda', 'Game', 'Baju', 'Sepatu', 'Bola'];
     return KPage(
       title: 'Buat impian',
       footer: KButton('Simpan impian', onTap: form.busy ? null : save),
       children: [
-        heading('Pilih gambar impian', size: 16),
+        heading('Pilih kategori impian', size: 16),
+        caption(
+          'Kategori hanya untuk gambarnya. Nama impian bebas kamu tulis.',
+        ),
         const Gap(6),
-        for (var row = 0; row < 2; row++) ...[
-          Row(
-            children: [
-              for (var i = row * 3; i < row * 3 + 3; i++) ...[
-                if (i % 3 != 0) const SizedBox(width: 8),
-                Expanded(
-                  child: KCard(
-                    border: i == form.image ? KColors.gold : null,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    onTap: () => form.selectImage(i),
-                    child: Center(
-                      child: Tooltip(
-                        message: labels[i],
-                        child: Illustration(dreamArt[i], size: 57),
+        for (var row = 0; row < dreamCategories.length; row += 3) ...[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, (label, image))
+                    in dreamCategories.skip(row).take(3).indexed) ...[
+                  if (i != 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: image == form.image,
+                      child: KCard(
+                        border: image == form.image ? KColors.gold : null,
+                        bright: image == form.image,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 8,
+                        ),
+                        onTap: () => form.selectImage(image),
+                        child: Column(
+                          children: [
+                            Illustration(dreamArt[image], size: 57),
+                            const Gap(2),
+                            caption(label, align: TextAlign.center),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
           const Gap(8),
         ],
         KField(
           'Nama impian',
           nameField,
-          hint: 'Buku komik',
+          hint: 'Contoh: Ke Dufan',
           length: 32,
           onChanged: form.changeName,
         ),
@@ -112,27 +127,16 @@ class _CreateDreamViewState extends ConsumerState<CreateDreamView> {
           hint: '100.000',
           onChanged: form.changeTarget,
         ),
-        const Gap(10),
-        heading('Tabungan mingguan', size: 16),
-        const Gap(5),
-        Wrap(
-          spacing: 8,
-          runSpacing: 5,
-          children: [
-            for (final value in [5000, 10000, 20000])
-              Pill(
-                rupiah(value),
-                selected: value == form.weekly,
-                onTap: () => form.selectWeekly(value),
-              ),
-          ],
-        ),
         const Gap(),
         KCallout(
-          'Sedikit demi sedikit',
-          plan == null
+          form.weekly > 0
+              ? 'Jatah Tabung ${rupiah(form.weekly)} per minggu'
+              : 'Jatah Tabung masih Rp0',
+          form.weekly == 0
+              ? 'Minta Ayah/Bunda mengisi jatah Tabung supaya perkiraan minggunya muncul.'
+              : plan == null
               ? 'Isi harga untuk melihat perkiraannya.'
-              : 'Jika menabung ${rupiah(form.weekly)} setiap minggu, impianmu tercapai dalam ${plan.weeks} minggu.',
+              : '${rupiah(plan.target)} ÷ ${rupiah(plan.weekly)} = sekitar ${plan.weeks} minggu.',
         ),
       ],
     );

@@ -30,9 +30,5 @@ class DreamsViewModel extends StoreViewModel {
       submit(() => _store.setPrimaryDream(dream));
   Future<bool> purchaseDream(Dream dream) =>
       submit(() => _store.purchaseDream(dream));
-  SmartPlan simulation(Dream dream) => SmartPlan(
-    target: dream.target,
-    saved: savedFor(dream),
-    weekly: dream.weekly,
-  );
+  SmartPlan? planFor(Dream dream) => _store.planFor(dream);
 }

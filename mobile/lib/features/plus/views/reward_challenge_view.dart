@@ -222,7 +222,16 @@ class _RewardChallengeViewState extends ConsumerState<RewardChallengeView> {
                         child: KButton(
                           'Konfirmasi berhasil',
                           small: true,
-                          onTap: model.busy ? null : () => _resolve(item, true),
+                          onTap: model.busy
+                              ? null
+                              : () => kSheet(
+                                  context,
+                                  'Uang tunainya sudah diberikan?',
+                                  'Koini hanya mencatat. Berikan ${rupiah(item.reward)} tunai ke anak dulu supaya isi celengan sama dengan catatan.',
+                                  primary: 'Sudah, catat hadiah',
+                                  secondary: 'Belum',
+                                  action: () => _resolve(item, true),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 8),

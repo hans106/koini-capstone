@@ -23,11 +23,7 @@ class HomeViewModel extends StoreViewModel {
   bool get completedQuickQuizToday => _store.completedQuickQuizToday;
   int get quickQuizScoreToday => _store.quickQuizScoreToday;
   int get pendingLeftoverJajan => _store.pendingLeftoverJajan;
-  int estimatedWeeks(Dream dream) => SmartPlan(
-    target: dream.target,
-    saved: savedFor(dream),
-    weekly: dream.weekly,
-  ).weeks;
+  SmartPlan? planFor(Dream dream) => _store.planFor(dream);
   bool get tutorialDone => _store.tutorialDone;
   int balance(Jar jar) => _store.balance(jar);
   int savedFor(Dream dream) => _store.savedFor(dream);

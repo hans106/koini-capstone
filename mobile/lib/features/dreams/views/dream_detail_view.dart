@@ -198,6 +198,7 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
     final progress = model.progress(dream);
     final remaining = model.remaining(dream);
     final purchased = model.isPurchased(dream);
+    final plan = model.planFor(dream);
     final next = [
       10,
       25,
@@ -287,9 +288,21 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
         caption(
           remaining == 0
               ? '${percentOf(progress)}% · Target ${rupiah(dream.target)} · Tercapai!'
-              : '${percentOf(progress)}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)} · ~${model.simulation(dream).weeks} minggu lagi',
+              : '${percentOf(progress)}% · Target ${rupiah(dream.target)} · Kurang ${rupiah(remaining)}',
           align: TextAlign.center,
         ),
+        if (!purchased && remaining > 0) ...[
+          const Gap(3),
+          caption(
+            model.featured?.id != dream.id
+                ? 'Dimulai setelah impian utama tercapai.'
+                : plan == null
+                ? 'Jatah Tabung masih Rp0, jadi perkiraan minggunya belum ada.'
+                : '${rupiah(remaining)} ÷ ${rupiah(plan.weekly)} per minggu = sekitar ${plan.weeks} minggu lagi',
+            color: KColors.mint,
+            align: TextAlign.center,
+          ),
+        ],
         if (purchased) ...[
           const Gap(10),
           const Center(
@@ -371,12 +384,11 @@ class _DreamDetailViewState extends ConsumerState<DreamDetailView> {
           ),
         ],
         const Gap(9),
-        if (remaining > 0) ...[
+        if (remaining > 0 && plan != null) ...[
           KButton(
             'Simulasi',
             secondary: true,
             onTap: () {
-              final plan = model.simulation(dream);
               kSheet(
                 context,
                 'Simulasi impian',

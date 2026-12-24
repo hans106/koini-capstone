@@ -232,9 +232,20 @@ class _SavingsBonusViewState extends ConsumerState<SavingsBonusView> {
                             child: KButton(
                               'Berikan bonus',
                               small: true,
+                              // Below the minimum the store refuses the bonus,
+                              // so do not ask for the cash first.
                               onTap: model.busy
                                   ? null
-                                  : () => _resolve(item, true),
+                                  : !met
+                                  ? () => _resolve(item, true)
+                                  : () => kSheet(
+                                      context,
+                                      'Uang tunainya sudah diberikan?',
+                                      'Koini hanya mencatat. Berikan ${rupiah(item.bonusAmount)} tunai ke anak dulu supaya isi celengan sama dengan catatan.',
+                                      primary: 'Sudah, catat bonus',
+                                      secondary: 'Belum',
+                                      action: () => _resolve(item, true),
+                                    ),
                             ),
                           ),
                           const SizedBox(width: 8),
