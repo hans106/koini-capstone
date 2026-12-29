@@ -12,7 +12,6 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/previews/preview_data.dart';
 import 'package:koini/previews/preview_host.dart';
 import 'package:koini/services/koini_store.dart';
-import 'package:koini/services/supabase_koini_repository.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const _features = [
@@ -46,12 +45,40 @@ class PlusPackagesView extends ConsumerStatefulWidget {
 class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
     with WidgetsBindingObserver {
   Future<void> Function()? _onResumeCheck;
-  MidtransCheckoutSession? _lastSession;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPending());
+  }
+
+  /// Finishes a payment made before Koini was reloaded or closed.
+  Future<void> _checkPending() async {
+    final pending = widget.store.pendingPayment;
+    if (pending == null) return;
+    try {
+      final status = await widget.store.checkMidtransStatus(pending.orderId);
+      if (!mounted || !status.paid) return;
+      model.select(pending.plan);
+      if (!model.beginConfirmation()) return;
+      await _finishActivation(pending.plan, isSimulation: false);
+      if (mounted) model.endConfirmation();
+    } catch (error) {
+      // The pending row stays, so the parent can still check by hand.
+      debugPrint('Koini pending payment: ${error.runtimeType}');
+    }
+  }
+
+  // On the web a new tab has no way back on iPhone, so stay in this one.
+  Future<void> _openPage(String url) async {
+    final uri = Uri.parse(url);
+    if (kIsWeb) {
+      await launchUrl(uri, webOnlyWindowName: '_self');
+      return;
+    }
+    final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    if (!opened) await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -72,6 +99,9 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
     final plan = model.selected;
     final isLive = widget.store.isRemoteConnected;
     final canUseMidtrans = isLive && plan != Plan.free;
+    const goBack = kIsWeb
+        ? 'Tekan tombol kembali di browser. Kalau Koini mulai dari awal, buka lagi Akses orang tua lalu Koini Plus.'
+        : 'Kembali ke Koini.';
     final choice = await showDialog<String>(
       context: context,
       useRootNavigator: false,
@@ -84,7 +114,7 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
               ? '${plan.label} · ${plan.price}\n\n'
                     '1. Halaman pembayaran Midtrans Sandbox akan terbuka.\n'
                     '2. Pilih metode (GoPay / QRIS / Transfer VA) lalu selesaikan pembayaran uji coba (tidak memotong uang asli).\n'
-                    '3. Kembali ke Koini — status pembayaran dicek otomatis.'
+                    '3. $goBack Status pembayaran dicek otomatis.'
               : '${plan.label} · ${plan.price}\n\nAktivasi ini adalah simulasi. Tidak ada pembayaran.',
         ),
         actions: [
@@ -151,61 +181,16 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
       return;
     }
     if (!mounted) return;
-    setState(() => _lastSession = session);
-
-    Future<bool> openCheckout() async {
-      final uri = Uri.parse(session.redirectUrl);
-      if (kIsWeb) {
-        return launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-          webOnlyWindowName: '_blank',
-        );
-      }
-      final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-      if (!opened && mounted) {
-        return launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-      return opened;
-    }
-
-    final launched = await openCheckout();
+    await _openPage(session.redirectUrl);
     if (!mounted) return;
-
-    await _showMidtransStatusDialog(session, popupBlocked: kIsWeb && !launched);
+    await _showMidtransStatusDialog(session);
   }
 
   Future<void> _showMidtransStatusDialog(
-    MidtransCheckoutSession session, {
-    bool popupBlocked = false,
-  }) async {
-    Future<void> reopenCheckout() async {
-      final uri = Uri.parse(session.redirectUrl);
-      if (kIsWeb) {
-        await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-          webOnlyWindowName: '_blank',
-        );
-        return;
-      }
-      final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-      if (!opened && mounted) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    }
-
-    Future<void> openSimulator() async {
-      await launchUrl(
-        Uri.parse('https://simulator.sandbox.midtrans.com/'),
-        mode: LaunchMode.externalApplication,
-        webOnlyWindowName: '_blank',
-      );
-    }
-
-    var statusText = popupBlocked
-        ? 'Tab pembayaran diblokir browser. Ketuk "Buka lagi" untuk membuka halaman Midtrans Sandbox, lalu tekan "Cek status".'
-        : 'Setelah bayar di Midtrans Sandbox, kembali ke Koini — status dicek otomatis atau tekan "Cek status".';
+    MidtransCheckoutSession session,
+  ) async {
+    var statusText =
+        'Setelah bayar di Midtrans Sandbox, kembali ke Koini — status dicek otomatis atau tekan "Cek status".';
     var checking = false;
     var dialogClosed = false;
 
@@ -274,7 +259,11 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
-                      onPressed: checking ? null : openSimulator,
+                      onPressed: checking
+                          ? null
+                          : () => _openPage(
+                              'https://simulator.sandbox.midtrans.com/',
+                            ),
                       icon: const Icon(Icons.open_in_new, size: 16),
                       label: const Text('Buka Simulator Midtrans'),
                     ),
@@ -293,7 +282,9 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
                 child: const Text('Tutup'),
               ),
               TextButton(
-                onPressed: checking ? null : reopenCheckout,
+                onPressed: checking
+                    ? null
+                    : () => _openPage(session.redirectUrl),
                 child: const Text('Buka lagi'),
               ),
               FilledButton(
@@ -307,7 +298,6 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
     );
     _onResumeCheck = null;
     if (paid == true && mounted) {
-      setState(() => _lastSession = null);
       await _finishActivation(session.plan, isSimulation: false);
     }
   }
@@ -337,7 +327,7 @@ class _PlusPackagesViewState extends ConsumerState<PlusPackagesView>
             ? 'Belajar lebih jauh bersama Koini Plus. Pembayaran uji coba menggunakan Midtrans Sandbox.'
             : 'Belajar lebih jauh bersama Koini Plus. Aktivasi paket tersedia dalam mode demo.',
       ),
-      if (_lastSession case final pending?) ...[
+      if (widget.store.pendingPayment case final pending?) ...[
         const Gap(8),
         KRow(
           'Cek pembayaran Midtrans terakhir',

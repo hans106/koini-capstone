@@ -50,6 +50,7 @@ class KoiniStore extends ChangeNotifier {
   int get dailyLimit => _data.dailyLimit;
   Map<Jar, int> get split => Map.unmodifiable(_data.split);
   Plan get plan => _data.plan;
+  MidtransCheckoutSession? get pendingPayment => _data.pendingPayment;
   bool get hasPlus => plan != Plan.free;
   bool get hasYearly => plan == Plan.yearly;
   bool get reminders => _data.reminders;
@@ -237,7 +238,8 @@ class KoiniStore extends ChangeNotifier {
         ..ownerUserId = old.ownerUserId
         ..pin = old.pin
         ..pinLockedUntil = old.pinLockedUntil
-        ..dailyLimit = old.dailyLimit;
+        ..dailyLimit = old.dailyLimit
+        ..pendingPayment = old.pendingPayment;
     }
     _pinFailures = 0;
     _pinLockedUntil = null;
@@ -615,6 +617,7 @@ class KoiniStore extends ChangeNotifier {
     Jar? destination,
     Dream? dream,
     String? category,
+    bool overLimit = false,
   }) async {
     MoneyEntry? created;
     final error = await _change((next) {
@@ -627,7 +630,7 @@ class KoiniStore extends ChangeNotifier {
           if (amount > balance(Jar.jajan)) {
             return 'Uang di toples Jajan tidak cukup.';
           }
-          if (amount + spentToday > dailyLimit) {
+          if (!overLimit && amount + spentToday > dailyLimit) {
             return 'Nominal melebihi batas jajan harian.';
           }
           changes[Jar.jajan] = -amount;
@@ -1528,6 +1531,8 @@ class KoiniStore extends ChangeNotifier {
     if (repo != null && repo.isSignedIn) {
       try {
         await repo.activatePlan(plan: plan, isSimulation: isSimulation);
+        // A paid order is only forgotten once the server knows the plan.
+        if (!isSimulation) await _setPendingPayment(null);
       } catch (e) {
         debugPrint('Koini plan remote sync: $e');
       }
@@ -1542,8 +1547,17 @@ class KoiniStore extends ChangeNotifier {
         'Pembayaran Midtrans Sandbox hanya tersedia saat masuk dengan Supabase.',
       );
     }
-    return repo.createMidtransCheckout(plan: plan);
+    final session = await repo.createMidtransCheckout(plan: plan);
+    final error = await _setPendingPayment(session);
+    if (error != null) throw FormatException(error);
+    return session;
   }
+
+  Future<String?> _setPendingPayment(MidtransCheckoutSession? session) =>
+      _change((next) {
+        next.pendingPayment = session;
+        return null;
+      });
 
   Future<MidtransPaymentStatus> checkMidtransStatus(String orderId) async {
     final repo = remote;

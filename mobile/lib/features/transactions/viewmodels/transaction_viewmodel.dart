@@ -56,6 +56,10 @@ class TransactionViewModel extends StoreViewModel {
       _store.amountFor(EntryKind.spend, _store.currentPeriodEntries);
   int get dailyLimit => _store.dailyLimit;
   int get remainingDailyLimit => _store.remainingDailyLimit;
+  bool get exceedsDailyLimit =>
+      kind == EntryKind.spend &&
+      amount > remainingDailyLimit &&
+      amount <= balance(Jar.jajan);
   int get remainingForDream => dream == null ? 0 : _store.remaining(dream!);
   bool get hasPlus => _store.hasPlus;
   int get availableSavings => _store.availableSavings;
@@ -115,7 +119,7 @@ class TransactionViewModel extends StoreViewModel {
     changed();
   }
 
-  Future<bool> save(String note) => submit(
+  Future<bool> save(String note, {bool overLimit = false}) => submit(
     () => _store.record(
       kind: kind,
       amount: amount,
@@ -128,6 +132,7 @@ class TransactionViewModel extends StoreViewModel {
       destination: destination,
       dream: kind == EntryKind.save ? dream : null,
       category: kind == EntryKind.spend && hasPlus ? category : null,
+      overLimit: overLimit,
     ),
   );
 }

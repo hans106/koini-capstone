@@ -70,7 +70,7 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
     super.dispose();
   }
 
-  Future<void> save() async {
+  Future<void> save({bool overLimit = false}) async {
     FocusScope.of(context).unfocus();
     if (amount == 0) {
       await kSheet(
@@ -81,7 +81,18 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
       return;
     }
     if (form.busy) return;
-    final saved = await form.save(memo.text);
+    if (form.exceedsDailyLimit && !overLimit) {
+      await kSheet(
+        context,
+        'Kebutuhan mendadak?',
+        'Ini melebihi batas jajan hari ini. Kalau memang perlu, misalnya sakit atau lapar, catat saja dan ceritakan ke Ayah/Bunda.',
+        primary: 'Ya, catat',
+        secondary: 'Batal',
+        action: () => save(overLimit: true),
+      );
+      return;
+    }
+    final saved = await form.save(memo.text, overLimit: overLimit);
     if (!mounted) return;
     if (!saved) {
       await kSheet(

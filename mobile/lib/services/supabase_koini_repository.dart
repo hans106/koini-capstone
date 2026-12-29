@@ -43,20 +43,6 @@ class RemoteSnapshot {
   final Map<String, int> missionScores;
 }
 
-class MidtransCheckoutSession {
-  const MidtransCheckoutSession({
-    required this.orderId,
-    required this.redirectUrl,
-    required this.amount,
-    required this.plan,
-  });
-
-  final String orderId;
-  final String redirectUrl;
-  final int amount;
-  final Plan plan;
-}
-
 class MidtransPaymentStatus {
   const MidtransPaymentStatus({
     required this.paid,

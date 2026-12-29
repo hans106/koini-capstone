@@ -483,6 +483,35 @@ class Dream {
   );
 }
 
+class MidtransCheckoutSession {
+  const MidtransCheckoutSession({
+    required this.orderId,
+    required this.redirectUrl,
+    required this.amount,
+    required this.plan,
+  });
+
+  final String orderId;
+  final String redirectUrl;
+  final int amount;
+  final Plan plan;
+
+  Map<String, dynamic> toJson() => {
+    'orderId': orderId,
+    'redirectUrl': redirectUrl,
+    'amount': amount,
+    'plan': plan.name,
+  };
+
+  static MidtransCheckoutSession fromJson(Map<String, dynamic> json) =>
+      MidtransCheckoutSession(
+        orderId: json['orderId'] as String,
+        redirectUrl: json['redirectUrl'] as String,
+        amount: json['amount'] as int,
+        plan: Plan.values.byName(json['plan'] as String),
+      );
+}
+
 class KoiniData {
   String? ownerUserId;
   int? anakId;
@@ -501,6 +530,9 @@ class KoiniData {
     Jar.berbagi: 10000,
   };
   Plan plan = Plan.free;
+
+  /// Kept on the device because paying on the web leaves the Koini page.
+  MidtransCheckoutSession? pendingPayment;
   bool reminders = false;
   bool emailAlerts = false;
   bool stories = false;
@@ -535,6 +567,7 @@ class KoiniData {
     'dailyLimit': dailyLimit,
     'split': split.map((jar, value) => MapEntry(jar.name, value)),
     'plan': plan.name,
+    'pendingPayment': pendingPayment?.toJson(),
     'reminders': reminders,
     'emailAlerts': emailAlerts,
     'stories': stories,
@@ -574,6 +607,9 @@ class KoiniData {
       (key, value) => MapEntry(Jar.values.byName(key), value as int),
     );
     plan = Plan.values.byName(json['plan'] as String);
+    if (json['pendingPayment'] case final Map<String, dynamic> payment) {
+      pendingPayment = MidtransCheckoutSession.fromJson(payment);
+    }
     reminders = json['reminders'] as bool;
     emailAlerts = json['emailAlerts'] as bool;
     stories = json['stories'] as bool;
