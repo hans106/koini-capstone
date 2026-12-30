@@ -122,7 +122,9 @@ class _ParentDashboardViewState extends ConsumerState<ParentDashboardView> {
         const Gap(),
         KRow(
           'Koini Plus',
-          'Pilih paket pendampingan · ${model.plan.label}',
+          model.plan == Plan.free
+              ? 'Paket sekarang: ${model.plan.label} · Klik lihat Koini Plus'
+              : 'Paket aktif: ${model.plan.label}',
           color: KColors.gold,
           onTap: () => showPlus(context),
         ),
