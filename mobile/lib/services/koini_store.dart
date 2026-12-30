@@ -176,8 +176,7 @@ class KoiniStore extends ChangeNotifier {
       dreams
           .where((dream) => !isPurchased(dream) && remaining(dream) > 0)
           .firstOrNull ??
-      dreams.where((dream) => !isPurchased(dream)).firstOrNull ??
-      dreams.firstOrNull;
+      dreams.where((dream) => !isPurchased(dream)).firstOrNull;
   List<MoneyEntry> get thisWeek =>
       entries.where((entry) => !entry.date.isBefore(weekStart(now))).toList();
   List<MoneyEntry> get currentPeriodEntries => entries

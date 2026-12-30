@@ -230,7 +230,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        heading(dream?.name ?? 'Impian pertamamu', size: 24),
+                        heading(
+                          dream?.name ??
+                              (store.dreams.isEmpty
+                                  ? 'Impian pertamamu'
+                                  : 'Impian berikutnya'),
+                          size: 24,
+                        ),
                         if (dream != null) ...[
                           const Gap(5),
                           heading(
@@ -254,7 +260,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
               Constellation(dream == null ? 0 : model.progress(dream)),
               if (dream != null) ...[
                 heading(
-                  '${percentOf(model.progress(dream))}% tercapai · Kurang ${rupiah(model.remaining(dream))}',
+                  model.remaining(dream) == 0
+                      ? 'Impian tercapai! Ketuk kalau sudah dibeli.'
+                      : '${percentOf(model.progress(dream))}% tercapai · Kurang ${rupiah(model.remaining(dream))}',
                   size: 15,
                 ),
                 if (plan != null && plan.remaining > 0) ...[

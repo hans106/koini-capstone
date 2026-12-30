@@ -5,7 +5,9 @@ import 'package:koini/models/koini_data.dart';
 import 'package:koini/services/koini_store.dart';
 import 'package:koini/services/supabase_koini_repository.dart';
 
+import 'koini_store_test.dart' show createProfile;
 import 'offline_sync_test.dart' show FakeRemote, MemoryStorage;
+import 'widget_test.dart' show start, tap;
 
 /// A signed-in server whose account can change between two sign-ins.
 class AccountRemote extends FakeRemote {
@@ -110,6 +112,40 @@ void main() {
     await setUpFamily({Jar.tabung: 0, Jar.jajan: 10000, Jar.berbagi: 0});
     await store.addDream('Lego', 8, 50000, 10000);
     expect(store.planFor(store.dreams.single), isNull);
+  });
+
+  testWidgets('a bought dream leaves Beranda at once', (tester) async {
+    store = KoiniStore(MemoryStorage());
+    await createProfile(store);
+    await store.addDream('Ke Dufan', 7, 40000, 10000);
+    final dufan = store.dreams.single;
+    await store.record(
+      kind: EntryKind.save,
+      amount: 40000,
+      note: '',
+      dream: dufan,
+    );
+    await start(tester, store);
+    // Full but not bought yet: the money is still in Tabung.
+    expect(
+      find.text('Impian tercapai! Ketuk kalau sudah dibeli.'),
+      findsOneWidget,
+    );
+    await tap(tester, 'Ke Dufan');
+    await tester.scrollUntilVisible(find.text('Tandai sudah dibeli'), 200);
+    expect(await store.purchaseDream(dufan), isNull);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(store.activeDream, isNull);
+    expect(find.text('Ke Dufan'), findsNothing);
+    expect(find.text('Impian berikutnya'), findsOneWidget);
+    // It stays in the Impian tab, and the next dream takes its place.
+    await tap(tester, 'Impian');
+    expect(find.text('Ke Dufan'), findsOneWidget);
+    expect(find.text('Sudah dibeli'), findsOneWidget);
+    await store.addDream('Lego', 8, 50000, 10000);
+    expect(store.activeDream!.name, 'Lego');
   });
 
   test('every category has its own picture and can be saved', () async {
